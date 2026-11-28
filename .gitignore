@@ -1,2 +1,21 @@
 src/apatch
 show.md
+
+# ==== 构建产物（内核树的 .gitignore 管不到 src/vendor/）====
+*.o
+*.o.d
+*.o.cmd
+*.cmd
+built-in.o
+modules.order
+Module.symvers
+modules.builtin
+modules.builtin.modinfo
+*.ko
+*.a
+*.mod
+*.mod.c
+*.symvers
+.#*
+*.tmp
+.tmp_*
