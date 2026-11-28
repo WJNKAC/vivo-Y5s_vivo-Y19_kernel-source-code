@@ -1,0 +1,3 @@
+0x43855853	aw87xxx_show_current_profile	sound/soc/codecs/aw87xxx/snd-soc-aw87xxx	EXPORT_SYMBOL
+0xe2cdcff7	aw87xxx_add_codec_controls	sound/soc/codecs/aw87xxx/snd-soc-aw87xxx	EXPORT_SYMBOL
+0xca21c90b	aw87xxx_set_profile	sound/soc/codecs/aw87xxx/snd-soc-aw87xxx	EXPORT_SYMBOL

@@ -1,0 +1,71 @@
+构建说明与常见坑（务必先读）
+================================
+
+1. 连接性内置必须用环境变量
+---------------------------
+CONFIG_WLAN_DRV_BUILD_IN 不在 .config 里生效！connectivity 的 Makefile 用
+ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),) 判断，只能通过环境变量传入：
+
+  env CONFIG_WLAN_DRV_BUILD_IN=y CONFIG_MTK_TC10_FEATURE=y bash mk.sh -j8 Image
+
+漏了这个变量的后果：WMT/BT/WiFi/GPS/FM 全部退回厂商模块路线，而厂商
+wmt_drv.ko 的 access_ok 地址布局与本内核不符，连接性直接不可用。
+
+2. 改过 Kconfig 之后必须 oldconfig
+----------------------------------
+新增 Kconfig 符号（如 exfat-nofuse、aw87xxx）后直接 make 会报：
+
+  Console input/output is redirected. Run 'make oldconfig' to update configuration.
+  make: *** No rule to make target 'include/config/auto.conf'
+
+非交互处理：
+
+  yes "" | make ARCH=arm64 ... oldconfig
+
+3. 中断构建会留下脏 .o，需要 clean
+----------------------------------
+并行构建中途 pkill 后，再次 make 可能报：
+
+  llvm-ar: error: drivers/misc/mediatek/trusted_mem/alloc_api.o: No such file or directory
+
+此时执行 make clean 后全量重建（约 10-15 分钟）。
+
+4. 模块加载门控（重要）
+-----------------------
+本内核在 kernel/module.c 里加了 y19_fix_module_init()：
+默认会把厂商模块的 init 置空，防止 wmt_drv 等模块初始化破坏内核状态。
+调试时要允许某个模块 init 运行：
+
+  echo 2 > /proc/y19_modinit
+  insmod xxx.ko
+  echo 0 > /proc/y19_modinit
+
+5. 外放功放依赖厂商固件
+-----------------------
+aw87xxx 的 profile 数据来自 /vendor/firmware/aw87xxx_pid_39_*.bin
+（music/voice/rcv/off/fm，各 28 字节 = 14 组寄存器）。
+request_firmware 的搜索路径由内核 cmdline 的
+firmware_class.path=/vendor/firmware 提供，不要删这条参数。
+
+6. 打包与刷机
+-------------
+  kptools unpack boot.img
+  cp arch/arm64/boot/Image kernel
+  kptools repack boot.img     -> new-boot.img
+  fastboot flash boot new-boot.img
+
+基底镜像：labs/Y19/images/boot_base.img
+
+7. 与原厂对照时的注意事项
+-------------------------
+- 原厂内核没有 CONFIG_DEBUG_FS/KPROBES，不能 ftrace/kprobe，
+  只能用二进制补丁验证（NOP 某条指令后刷原厂内核看行为）。
+- pinctrl 的 UNCLAIMED 表示"没有驱动申请"，不等于"硬件不存在"。
+  外放功放就是因为驱动整族缺失，申请表全空，被误判成"无外置 PA"。
+- 读申请层证据时，缺席的申请人本身就是嫌疑人。
+
+8. KVM 依赖 preloader
+---------------------
+本机 preloader 是 Android 11 时代（ap_11.0_pdpb），不含 geniezone/gz_init.c，
+EL2 空闲，KVM 可用。若换成 Android 12 及以后的 preloader（含 GZ），
+EL2 被 GenieZone 占据，KVM 会初始化失败——preloader 不要升级。

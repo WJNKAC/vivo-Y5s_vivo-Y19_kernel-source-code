@@ -1,0 +1,66 @@
+vivo Y19 (PD1934F / MT6768 / k68v1_64) 内核源码包
+=================================================
+
+一、这是什么
+------------
+本目录是 vivo Y19（PD1934F，MT6768 平台）的 4.14.186 内核源码快照，
+已包含截至目前全部修复。源树为 vivo 官方 MTK 合并源码（一份包内含
+k68/k6853/k6875/k6889 多个平台项目），本机实际使用：
+
+  CONFIG_MTK_PLATFORM     = "mt6768"
+  CONFIG_ARCH_MTK_PROJECT = "k68v1_64"
+  DTS                     = k68v1_64_PD1934F_EX.dts
+
+二、已包含的修复
+----------------
+1. 连接性内置（WMT/BT/WiFi/GPS/FM）
+   - 绕过厂商 wmt_drv.ko 的 access_ok 地址布局不匹配问题
+   - 需以环境变量 CONFIG_WLAN_DRV_BUILD_IN=y 构建（见 01-env.sh）
+
+2. 传感器
+   - sensor_event.word[11] -> word[9]，与厂商 48 字节事件结构对齐
+   - alsps.c 移除越界写
+
+3. 音频（外放）
+   - 移植 AWINIC aw87xxx 智能功放驱动（sound/soc/codecs/aw87xxx/）
+   - 补 compatible "awinic,aw87339_pa"
+   - 新增 aw87xxx_vendor_profile_load()，直接解析
+     /vendor/firmware/aw87xxx_pid_39_music.bin（28 字节 = 14 组寄存器）
+   - 机器驱动 spk_amp_event 挂钩：PLAYBACK 自动开关功放
+   - CONFIG_SND_SOC_AW87XXX=y
+
+4. WiFi RSSI / 速率
+   - mtk_cfg80211_get_station 补 TX_RETRIES / RX_BITRATE / CONNECTED_TIME
+   - 其中 TX_RETRIES 是 wificond 解析的必需属性，缺则 rssi=-127
+
+5. exFAT
+   - 集成开源 exfat-nofuse 到 fs/exfat-nofuse/（GPL）
+   - buf_lock 改名为 exfat_buf_lock（与 wmt stp_uart 冲突）
+   - CONFIG_EXFAT_FS=y
+
+6. KVM
+   - CONFIG_VIRTUALIZATION/KVM/VHOST_NET/VHOST_VSOCK=y
+   - 两个 4.14 KVM 补丁：
+     a) vgic_sanitise_outer_cacheability  nC -> SameAsInner
+        (Windows 可用 kernel-irqchip=on)
+     b) 删除 stage-2 读权限过严检查（防虚拟机不定时崩溃）
+   - 前提：本机 preloader 为 Android 11 版，不加载 GenieZone，
+     因此 EL2 空闲，KVM hyp 可安装（实测 "Hyp mode initialized successfully"）
+
+三、相关文档（上一级目录）
+--------------------------
+  STATE.md                 当前实现状态
+  AUDIO_FIX.md             外放修复全过程记录
+  MISSING_LIST.md          原厂有、本树缺失的符号清单
+  CONNECTIVITY_BUILD_IN.md 连接性内置方案
+  SENSOR_FIX.md            传感器修复记录
+  AUDIO_LOCATION.md        音频定位记录
+
+四、构建方法
+------------
+  01-env.sh        环境变量（工具链、ARCH、连接性内置开关）
+  02-设置配置.sh   关键内核选项（KVM/exFAT/AW87XXX）
+  03-manual-build.sh  实际编译
+
+顺序：source 01-env.sh -> 03-manual-build.sh
+（首次或修改过 Kconfig 后需要先跑 oldconfig，脚本内已包含）

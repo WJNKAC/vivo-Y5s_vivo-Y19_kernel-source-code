@@ -1,0 +1,204 @@
+Mixer name: 'mt6768-mt6358'
+Number of controls: 200
+ctl	type	num	name                                     value
+
+0	INT	1	Audio IRQ1 CNT                           0
+1	INT	1	Audio IRQ2 CNT                           0
+2	INT	1	deep_buffer_irq_cnt                      2048
+3	INT	1	voip_rx_irq_cnt                          0
+4	BOOL	1	deep_buffer_scenario                     On
+5	BOOL	1	record_xrun_assert                       Off
+6	BOOL	1	echo_ref_xrun_assert                     Off
+7	BOOL	1	fast_play_scenario                       Off
+8	BOOL	1	primary_play_scenario                    Off
+9	BOOL	1	voip_rx_scenario                         Off
+10	INT	1	sram_size                                36864
+11	BOOL	1	mmap_play_scenario                       Off
+12	BOOL	1	mmap_record_scenario                     Off
+13	INT	1	aaudio_ion                               0
+14	INT	1	aaudio_dl_mmap_fd                        0
+15	INT	1	aaudio_ul_mmap_fd                        0
+16	INT	1	HW Gain 1                                524288
+17	INT	1	HW Gain 2                                524288
+18	ENUM	1	I2S0_HD_Mux                              Normal
+19	ENUM	1	I2S1_HD_Mux                              Normal
+20	ENUM	1	I2S2_HD_Mux                              Normal
+21	ENUM	1	I2S3_HD_Mux                              Normal
+22	INT	1	Sidetone_Gain                            0
+23	INT	1	Sidetone_Positive_Gain_dB                0
+24	INT	1	ADDA_DL_GAIN                             63311
+25	ENUM	1	MTKAIF_DMIC                              Off
+26	BOOL	1	UL1_CH1 ADDA_UL_CH1                      Off
+27	BOOL	1	UL1_CH2 ADDA_UL_CH2                      Off
+28	BOOL	1	UL1_CH3 ADDA_UL_CH1                      Off
+29	BOOL	1	UL1_CH4 ADDA_UL_CH2                      Off
+30	BOOL	1	UL2_CH1 I2S0_CH1                         Off
+31	BOOL	1	UL2_CH1 DL1_CH1                          Off
+32	BOOL	1	UL2_CH1 DL12_CH1                         Off
+33	BOOL	1	UL2_CH1 DL2_CH1                          Off
+34	BOOL	1	UL2_CH1 DL3_CH1                          Off
+35	BOOL	1	UL2_CH1 PCM_2_CAP_CH1                    Off
+36	BOOL	1	UL2_CH1 I2S2_CH1                         Off
+37	BOOL	1	UL2_CH1 CONNSYS_I2S_CH1                  Off
+38	BOOL	1	UL2_CH2 I2S0_CH2                         Off
+39	BOOL	1	UL2_CH2 DL1_CH2                          Off
+40	BOOL	1	UL2_CH2 DL12_CH2                         Off
+41	BOOL	1	UL2_CH2 DL2_CH2                          Off
+42	BOOL	1	UL2_CH2 DL3_CH2                          Off
+43	BOOL	1	UL2_CH2 PCM_2_CAP_CH1                    Off
+44	BOOL	1	UL2_CH2 I2S2_CH2                         Off
+45	BOOL	1	UL2_CH2 CONNSYS_I2S_CH2                  Off
+46	BOOL	1	UL3_CH1 CONNSYS_I2S_CH1                  Off
+47	BOOL	1	UL3_CH2 CONNSYS_I2S_CH2                  Off
+48	BOOL	1	UL4_CH1 ADDA_UL_CH1                      Off
+49	BOOL	1	UL4_CH1 DL1_CH1                          Off
+50	BOOL	1	UL4_CH1 DL12_CH1                         Off
+51	BOOL	1	UL4_CH1 DL2_CH1                          Off
+52	BOOL	1	UL4_CH1 DL3_CH1                          Off
+53	BOOL	1	UL4_CH1 I2S0_CH1                         Off
+54	BOOL	1	UL4_CH2 ADDA_UL_CH2                      Off
+55	BOOL	1	UL4_CH2 DL1_CH2                          Off
+56	BOOL	1	UL4_CH2 DL12_CH2                         Off
+57	BOOL	1	UL4_CH2 DL2_CH2                          Off
+58	BOOL	1	UL4_CH2 DL3_CH2                          Off
+59	BOOL	1	UL4_CH2 I2S0_CH2                         Off
+60	BOOL	1	UL7_CH1 ADDA_UL_CH1                      Off
+61	BOOL	1	UL7_CH2 ADDA_UL_CH2                      Off
+62	BOOL	1	UL_MONO_1_CH1 PCM_2_CAP_CH1              Off
+63	BOOL	1	DSP_DL DSP_DL1                           Off
+64	BOOL	1	DSP_DL DSP_DL2                           Off
+65	BOOL	1	DSP_DL DSP_DL12                          Off
+66	BOOL	1	DSP_DL DSP_DL3                           Off
+67	BOOL	1	PCM_2_PB_CH1 ADDA_UL_CH1                 Off
+68	BOOL	1	PCM_2_PB_CH1 DL2_CH1                     Off
+69	BOOL	1	PCM_2_PB_CH2 ADDA_UL_CH2                 Off
+70	BOOL	1	PCM_2_PB_CH2 DL2_CH2                     Off
+71	BOOL	1	PCM_2_PB_CH4 I2S0_CH1                    Off
+72	BOOL	1	PCM_2_PB_CH4 I2S0_CH2                    Off
+73	BOOL	1	PCM_2_PB_CH4 DL1_CH1                     Off
+74	BOOL	1	PCM_2_PB_CH4 I2S2_CH1                    Off
+75	BOOL	1	PCM_2_PB_CH4 I2S2_CH2                    Off
+76	BOOL	1	HW_GAIN1_IN_CH1 CONNSYS_I2S_CH1          Off
+77	BOOL	1	HW_GAIN1_IN_CH2 CONNSYS_I2S_CH2          Off
+78	BOOL	1	I2S1_CH1 DL1_CH1                         Off
+79	BOOL	1	I2S1_CH1 DL2_CH1                         Off
+80	BOOL	1	I2S1_CH1 DL3_CH1                         Off
+81	BOOL	1	I2S1_CH1 DL12_CH1                        Off
+82	BOOL	1	I2S1_CH1 GAIN1_OUT_CH1                   Off
+83	BOOL	1	I2S1_CH1 ADDA_UL_CH1                     Off
+84	BOOL	1	I2S1_CH1 PCM_2_CAP_CH1                   Off
+85	BOOL	1	I2S1_CH2 DL1_CH2                         Off
+86	BOOL	1	I2S1_CH2 DL2_CH2                         Off
+87	BOOL	1	I2S1_CH2 DL3_CH2                         Off
+88	BOOL	1	I2S1_CH2 DL12_CH2                        Off
+89	BOOL	1	I2S1_CH2 GAIN1_OUT_CH2                   Off
+90	BOOL	1	I2S1_CH2 ADDA_UL_CH2                     Off
+91	BOOL	1	I2S1_CH2 PCM_2_CAP_CH1                   Off
+92	BOOL	1	I2S1_CH2 PCM_2_CAP_CH2                   Off
+93	BOOL	1	I2S3_CH1 DL1_CH1                         Off
+94	BOOL	1	I2S3_CH1 DL2_CH1                         Off
+95	BOOL	1	I2S3_CH1 DL3_CH1                         Off
+96	BOOL	1	I2S3_CH1 DL12_CH1                        Off
+97	BOOL	1	I2S3_CH1 GAIN1_OUT_CH1                   Off
+98	BOOL	1	I2S3_CH1 ADDA_UL_CH1                     Off
+99	BOOL	1	I2S3_CH1 PCM_2_CAP_CH1                   Off
+100	BOOL	1	I2S3_CH2 DL1_CH2                         Off
+101	BOOL	1	I2S3_CH2 DL2_CH2                         Off
+102	BOOL	1	I2S3_CH2 DL3_CH2                         Off
+103	BOOL	1	I2S3_CH2 DL12_CH2                        Off
+104	BOOL	1	I2S3_CH2 GAIN1_OUT_CH2                   Off
+105	BOOL	1	I2S3_CH2 ADDA_UL_CH2                     Off
+106	BOOL	1	I2S3_CH2 PCM_2_CAP_CH1                   Off
+107	BOOL	1	I2S3_CH2 PCM_2_CAP_CH2                   Off
+108	ENUM	1	I2S1_Out_Mux                             Normal
+109	ENUM	1	I2S3_Out_Mux                             Normal
+110	BOOL	1	ADDA_DL_CH1 DL1_CH1                      Off
+111	BOOL	1	ADDA_DL_CH1 DL12_CH1                     Off
+112	BOOL	1	ADDA_DL_CH1 DL2_CH1                      On
+113	BOOL	1	ADDA_DL_CH1 DL3_CH1                      Off
+114	BOOL	1	ADDA_DL_CH1 ADDA_UL_CH2                  Off
+115	BOOL	1	ADDA_DL_CH1 ADDA_UL_CH1                  Off
+116	BOOL	1	ADDA_DL_CH1 GAIN1_OUT_CH1                Off
+117	BOOL	1	ADDA_DL_CH1 PCM_2_CAP_CH1                Off
+118	BOOL	1	ADDA_DL_CH2 DL1_CH1                      Off
+119	BOOL	1	ADDA_DL_CH2 DL1_CH2                      Off
+120	BOOL	1	ADDA_DL_CH2 DL12_CH2                     Off
+121	BOOL	1	ADDA_DL_CH2 DL2_CH1                      Off
+122	BOOL	1	ADDA_DL_CH2 DL2_CH2                      On
+123	BOOL	1	ADDA_DL_CH2 DL3_CH1                      Off
+124	BOOL	1	ADDA_DL_CH2 DL3_CH2                      Off
+125	BOOL	1	ADDA_DL_CH2 ADDA_UL_CH2                  Off
+126	BOOL	1	ADDA_DL_CH2 ADDA_UL_CH1                  Off
+127	BOOL	1	ADDA_DL_CH2 GAIN1_OUT_CH2                Off
+128	BOOL	1	ADDA_DL_CH2 PCM_2_CAP_CH1                Off
+129	BOOL	1	ADDA_DL_CH2 PCM_2_CAP_CH2                Off
+130	BOOL	1	Sidetone Filter Switch                   Off
+131	ENUM	1	Audio_SineGen_Switch                     I0I1
+132	ENUM	1	Audio_SineGen_SampleRate                 8K
+133	ENUM	1	Audio_SineGen_Amplitude                  1/128
+134	ENUM	1	Audio_SineGen_Mute_Ch1                   Off
+135	ENUM	1	Audio_SineGen_Mute_Ch2                   Off
+136	INT	1	Audio_SineGen_Freq_Div_Ch1               0
+137	INT	1	Audio_SineGen_Freq_Div_Ch2               0
+138	ENUM	1	Audio_Debug_Setting                      Off
+139	INT	1	usb_call_echo_ref                        0
+140	INT	1	Speech_A2M_Msg_ID                        0
+141	INT	1	Speech_MD_Status                         0
+142	INT	1	Speech_SCP_CALL_STATE                    0
+143	BOOL	1	Speech_Mic_Mute                          Off
+144	BOOL	1	Speech_DL_Mute                           Off
+145	BOOL	1	Speech_UL_Mute                           Off
+146	INT	1	Speech_Phone1_MD_Idx                     0
+147	INT	1	Speech_Phone2_MD_Idx                     0
+148	BOOL	1	Speech_Phone_ID                          Off
+149	BOOL	1	Speech_MD_EPOF                           Off
+150	BOOL	1	Speech_BT_SCO_WB                         Off
+151	BOOL	1	Speech_SHM_Init                          On
+152	BOOL	1	Speech_SHM_USIP                          Off
+153	INT	1	Speech_SHM_Widx                          0
+154	ENUM	1	Headset_PGAL_GAIN                        0Db
+155	ENUM	1	Headset_PGAR_GAIN                        0Db
+156	ENUM	1	Handset_PGA_GAIN                         8Db
+157	ENUM	1	Lineout_PGAL_GAIN                        -4Db
+158	ENUM	1	Lineout_PGAR_GAIN                        -4Db
+159	ENUM	1	Audio_PGA1_Setting                       18Db
+160	ENUM	1	Audio_PGA2_Setting                       18Db
+161	ENUM	1	Headphone Plugged In                     Off
+162	INT	1	Audio HP ImpeDance Setting               0
+163	ENUM	1	Disable Analog DC Compensation           Off
+164	ENUM	1	Audio_Codec_Debug_Setting                Off
+165	ENUM	1	PMIC_REG_CLEAR                           Off
+166	INT	1	Audio VOWCFG0 Data                       0
+167	INT	1	Audio VOWCFG1 Data                       0
+168	INT	1	Audio VOWCFG2 Data                       0
+169	INT	1	Audio VOWCFG3 Data                       0
+170	INT	1	Audio VOWCFG4 Data                       0
+171	INT	1	Audio VOWCFG5 Data                       0
+172	INT	1	Audio_VOW_Periodic                       0
+173	ENUM	1	BTCVSD Band                              NB
+174	BOOL	1	BTCVSD Loopback Switch                   Off
+175	BOOL	1	BTCVSD Bypass Switch                     On
+176	BOOL	1	BTCVSD Tx Mute Switch                    Off
+177	BOOL	1	BTCVSD Tx Irq Received Switch            Off
+178	BOOL	1	BTCVSD Tx Timeout Switch                 Off
+179	BOOL	1	BTCVSD Rx Irq Received Switch            Off
+180	BOOL	1	BTCVSD Rx Timeout Switch                 Off
+181	BYTE	16	BTCVSD Rx Timestamp                       00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+182	BYTE	16	BTCVSD Tx Timestamp                       00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+183	ENUM	1	SpkAmp Enable Switch                     0
+184	ENUM	1	vivo_ext_spk_mode                        Spk
+185	BOOL	1	Ext_Speaker_Amp Switch                   On
+186	ENUM	1	MTK_SPK_TYPE_GET                         MTK_SPK_NOT_SMARTPA
+187	ENUM	1	MTK_SPK_I2S_OUT_TYPE_GET                 MTK_SPK_I2S_3
+188	ENUM	1	MTK_SPK_I2S_IN_TYPE_GET                  MTK_SPK_I2S_0
+189	ENUM	1	DAC In Mux                               Normal Path
+190	ENUM	1	LOL Mux                                  Playback
+191	ENUM	1	HPL Mux                                  Open
+192	ENUM	1	HPR Mux                                  Open
+193	ENUM	1	RCV Mux                                  Open
+194	ENUM	1	AIF Out Mux                              Normal Path
+195	ENUM	1	Mic Type Mux                             Idle
+196	ENUM	1	ADC L Mux                                Idle
+197	ENUM	1	ADC R Mux                                Idle
+198	ENUM	1	PGA L Mux                                None
+199	ENUM	1	PGA R Mux                                None

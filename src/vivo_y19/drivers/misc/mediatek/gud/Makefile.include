@@ -1,0 +1,8 @@
+ifeq ($(CONFIG_TRUSTONIC_TEE_SUPPORT),y)
+$(warning "CONFIG_MTK_PLATFORM: $(CONFIG_MTK_PLATFORM)")
+$(warning "CONFIG_TRUSTONIC_TEE_VERSION: $(CONFIG_TRUSTONIC_TEE_VERSION)")
+ccflags-y += -I$(srctree)/drivers/misc/mediatek/gud/$(CONFIG_TRUSTONIC_TEE_VERSION)/MobiCoreDriver/public
+ccflags-y += -I$(srctree)/drivers/misc/mediatek/gud/$(CONFIG_TRUSTONIC_TEE_VERSION)/MobiCoreDriver/public/GP
+# [Y5s/Y19] 补 MobiCoreDriver 根目录：mcloadformat.h 用 <public/mc_user.h> 这种带子路径的写法
+ccflags-y += -I$(srctree)/drivers/misc/mediatek/gud/500/MobiCoreDriver
+endif

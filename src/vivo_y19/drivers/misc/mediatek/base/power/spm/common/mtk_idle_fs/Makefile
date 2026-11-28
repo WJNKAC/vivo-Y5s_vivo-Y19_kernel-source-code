@@ -1,0 +1,12 @@
+obj-y += mtk_lp_kernfs.o
+obj-y += mtk_lp_sysfs.o
+obj-y += mtk_idle_sysfs.o
+obj-y += mtk_lp_sysfs_procfs.o
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
+subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/common/mtk_idle_fs
