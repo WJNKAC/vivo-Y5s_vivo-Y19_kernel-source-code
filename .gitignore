@@ -19,3 +19,20 @@ modules.builtin.modinfo
 .#*
 *.tmp
 .tmp_*
+
+# ==== kbuild 生成的脚本可执行文件（无扩展名）====
+src/vivo_y19/scripts/basic/fixdep
+src/vivo_y19/scripts/kallsyms
+src/vivo_y19/scripts/mod/modpost
+src/vivo_y19/scripts/sortextable
+src/vivo_y19/scripts/asn1_compiler
+src/vivo_y19/scripts/extract-cert
+src/vivo_y19/scripts/recordmcount
+src/vivo_y19/scripts/genksyms/genksyms
+src/vivo_y19/scripts/selinux/genheaders/genheaders
+src/vivo_y19/scripts/selinux/mdp/mdp
+src/vivo_y19/scripts/insert-sys-cert
+src/vivo_y19/lib/gen_crc32table
+src/vivo_y19/usr/gen_init_cpio
+src/vivo_y19/arch/arm64/kernel/vdso-offsets.h
+src/vivo_y19/arch/arm64/kernel/vdso/vdso.so
