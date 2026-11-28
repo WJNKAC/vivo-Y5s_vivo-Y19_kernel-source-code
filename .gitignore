@@ -48,3 +48,4 @@ src/vivo_y19/kernel/config_data.gz
 src/vivo_y19/arch/arm64/kernel/vdso/vdso.so
 src/vivo_y19/arch/arm64/kernel/vdso/vdso.so.dbg
 src/vivo_y19/arch/arm64/kernel/vdso-offsets.h
+src/vivo_y19/kernel/config_data.h
