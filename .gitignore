@@ -36,3 +36,7 @@ src/vivo_y19/lib/gen_crc32table
 src/vivo_y19/usr/gen_init_cpio
 src/vivo_y19/arch/arm64/kernel/vdso-offsets.h
 src/vivo_y19/arch/arm64/kernel/vdso/vdso.so
+
+# ==== usr/ 下的构建产物 ====
+src/vivo_y19/usr/gen_init_cpio
+src/vivo_y19/usr/initramfs_data.cpio
