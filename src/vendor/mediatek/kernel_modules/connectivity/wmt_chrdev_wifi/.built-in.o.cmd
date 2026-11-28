@@ -1,0 +1,1 @@
+cmd_drivers/misc/mediatek/connectivity/wmt_chrdev_wifi/built-in.o :=   rm -f drivers/misc/mediatek/connectivity/wmt_chrdev_wifi/built-in.o; /home/desktop/k68/toolchain/clang-r383902/bin/llvm-ar rcSTPD drivers/misc/mediatek/connectivity/wmt_chrdev_wifi/built-in.o drivers/misc/mediatek/connectivity/wmt_chrdev_wifi/wmt_chrdev_wifi.o 

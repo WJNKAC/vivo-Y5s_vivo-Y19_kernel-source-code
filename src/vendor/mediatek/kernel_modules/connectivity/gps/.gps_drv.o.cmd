@@ -1,0 +1,1 @@
+cmd_drivers/misc/mediatek/connectivity/gps_drv/gps_drv.o :=  rm -f drivers/misc/mediatek/connectivity/gps_drv/gps_drv.o; /home/desktop/k68/toolchain/clang-r383902/bin/llvm-ar rcSTPD drivers/misc/mediatek/connectivity/gps_drv/gps_drv.o drivers/misc/mediatek/connectivity/gps_drv/stp_chrdev_gps.o drivers/misc/mediatek/connectivity/gps_drv/fw_log_gps.o 

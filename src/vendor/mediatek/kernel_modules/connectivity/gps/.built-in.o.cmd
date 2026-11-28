@@ -1,0 +1,1 @@
+cmd_drivers/misc/mediatek/connectivity/gps_drv/built-in.o :=   rm -f drivers/misc/mediatek/connectivity/gps_drv/built-in.o; /home/desktop/k68/toolchain/clang-r383902/bin/llvm-ar rcSTPD drivers/misc/mediatek/connectivity/gps_drv/built-in.o drivers/misc/mediatek/connectivity/gps_drv/gps_drv.o 

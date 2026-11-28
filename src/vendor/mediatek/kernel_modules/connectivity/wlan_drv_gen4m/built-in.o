@@ -1,0 +1,188 @@
+!<thin>
+//                                              1720      `
+os/linux/plat/mt6768/plat_priv.o/
+common/dump.o/
+common/wlan_lib.o/
+common/wlan_oid.o/
+common/wlan_bow.o/
+common/debug.o/
+common/wlan_p2p.o/
+common/wlan_he.o/
+nic/nic.o/
+nic/nic_tx.o/
+nic/nic_txd_v1.o/
+nic/nic_rxd_v1.o/
+nic/nic_rx.o/
+nic/nic_pwr_mgt.o/
+nic/nic_rate.o/
+nic/cmd_buf.o/
+nic/que_mgt.o/
+nic/nic_cmd_event.o/
+nic/nic_umac.o/
+nic/p2p_nic.o/
+os/linux/gl_init.o/
+os/linux/gl_kal.o/
+os/linux/gl_bow.o/
+os/linux/gl_wext.o/
+os/linux/gl_wext_priv.o/
+os/linux/gl_ate_agent.o/
+os/linux/gl_qa_agent.o/
+os/linux/gl_hook_api.o/
+os/linux/gl_rst.o/
+os/linux/gl_cfg80211.o/
+os/linux/gl_proc.o/
+os/linux/gl_sys.o/
+os/linux/gl_vendor.o/
+os/linux/platform.o/
+os/linux/gl_p2p.o/
+os/linux/gl_p2p_cfg80211.o/
+os/linux/gl_p2p_init.o/
+os/linux/gl_p2p_kal.o/
+os/linux/hif/common/hal_pdma.o/
+os/linux/hif/common/kal_pdma.o/
+os/linux/hif/common/dbg_pdma.o/
+os/linux/hif/axi/axi.o/
+mgmt/ais_fsm.o/
+mgmt/aaa_fsm.o/
+mgmt/assoc.o/
+mgmt/auth.o/
+mgmt/bss.o/
+mgmt/cnm.o/
+mgmt/cnm_timer.o/
+mgmt/cnm_mem.o/
+mgmt/hem_mbox.o/
+mgmt/mib.o/
+mgmt/privacy.o/
+mgmt/rate.o/
+mgmt/rlm.o/
+mgmt/rlm_domain.o/
+mgmt/reg_rule.o/
+mgmt/rlm_obss.o/
+mgmt/rlm_protection.o/
+mgmt/rrm.o/
+mgmt/rsn.o/
+mgmt/saa_fsm.o/
+mgmt/scan.o/
+mgmt/scan_fsm.o/
+mgmt/scan_cache.o/
+mgmt/swcr.o/
+mgmt/roaming_fsm.o/
+mgmt/tkip_mic.o/
+mgmt/hs20.o/
+mgmt/tdls.o/
+mgmt/wnm.o/
+mgmt/qosmap.o/
+mgmt/ap_selection.o/
+mgmt/wmm.o/
+mgmt/mddp.o/
+mgmt/stats.o/
+mgmt/p2p_dev_fsm.o/
+mgmt/p2p_dev_state.o/
+mgmt/p2p_role_fsm.o/
+mgmt/p2p_role_state.o/
+mgmt/p2p_func.o/
+mgmt/p2p_scan.o/
+mgmt/p2p_ie.o/
+mgmt/p2p_rlm.o/
+mgmt/p2p_assoc.o/
+mgmt/p2p_bss.o/
+mgmt/p2p_rlm_obss.o/
+mgmt/p2p_fsm.o/
+mgmt/wapi.o/
+chips/common/cmm_asic_connac.o/
+chips/common/dbg_connac.o/
+chips/common/fw_dl.o/
+chips/connac/connac.o/
+/0              0           0     0     644     560600    `
+/34             0           0     0     644     11792     `
+/49             0           0     0     644     1101576   `
+/68             0           0     0     644     1234288   `
+/87             0           0     0     644     1216      `
+/106            0           0     0     644     607880    `
+/122            0           0     0     644     603968    `
+/141            0           0     0     644     1216      `
+/159            0           0     0     644     714616    `
+/170            0           0     0     644     801776    `
+/184            0           0     0     644     579776    `
+/202            0           0     0     644     577856    `
+/220            0           0     0     644     695744    `
+/234            0           0     0     644     557448    `
+/253            0           0     0     644     603504    `
+/269            0           0     0     644     566928    `
+/284            0           0     0     644     823496    `
+/299            0           0     0     644     834576    `
+/320            0           0     0     644     578400    `
+/336            0           0     0     644     555168    `
+/351            0           0     0     644     855328    `
+/371            0           0     0     644     1148648   `
+/390            0           0     0     644     1216      `
+/409            0           0     0     644     760080    `
+/429            0           0     0     644     1356280   `
+/454            0           0     0     644     763792    `
+/479            0           0     0     644     1101072   `
+/503            0           0     0     644     794616    `
+/527            0           0     0     644     590640    `
+/546            0           0     0     644     1190808   `
+/570            0           0     0     644     673152    `
+/590            0           0     0     644     613792    `
+/609            0           0     0     644     718760    `
+/631            0           0     0     644     565120    `
+/652            0           0     0     644     630304    `
+/671            0           0     0     644     771464    `
+/699            0           0     0     644     563144    `
+/723            0           0     0     644     677840    `
+/746            0           0     0     644     742648    `
+/778            0           0     0     644     613896    `
+/810            0           0     0     644     614848    `
+/842            0           0     0     644     629080    `
+/866            0           0     0     644     983832    `
+/882            0           0     0     644     578728    `
+/898            0           0     0     644     634128    `
+/912            0           0     0     644     605496    `
+/925            0           0     0     644     654360    `
+/937            0           0     0     644     737528    `
+/949            0           0     0     644     575384    `
+/967            0           0     0     644     632472    `
+/983            0           0     0     644     576416    `
+/1000           0           0     0     644     4472      `
+/1012           0           0     0     644     608848    `
+/1028           0           0     0     644     11368     `
+/1041           0           0     0     644     762512    `
+/1053           0           0     0     644     875496    `
+/1072           0           0     0     644     7864      `
+/1089           0           0     0     644     569344    `
+/1106           0           0     0     644     1224      `
+/1129           0           0     0     644     651008    `
+/1141           0           0     0     644     713552    `
+/1153           0           0     0     644     614104    `
+/1169           0           0     0     644     733536    `
+/1182           0           0     0     644     631704    `
+/1199           0           0     0     644     568504    `
+/1218           0           0     0     644     634792    `
+/1231           0           0     0     644     600712    `
+/1251           0           0     0     644     573128    `
+/1268           0           0     0     644     1216      `
+/1281           0           0     0     644     622320    `
+/1294           0           0     0     644     586552    `
+/1306           0           0     0     644     566232    `
+/1321           0           0     0     644     622912    `
+/1342           0           0     0     644     682400    `
+/1354           0           0     0     644     1216      `
+/1367           0           0     0     644     606904    `
+/1381           0           0     0     644     612152    `
+/1401           0           0     0     644     572712    `
+/1423           0           0     0     644     729856    `
+/1444           0           0     0     644     586448    `
+/1467           0           0     0     644     830552    `
+/1484           0           0     0     644     573016    `
+/1501           0           0     0     644     557760    `
+/1516           0           0     0     644     579856    `
+/1532           0           0     0     644     553280    `
+/1550           0           0     0     644     1216      `
+/1566           0           0     0     644     561768    `
+/1587           0           0     0     644     573672    `
+/1603           0           0     0     644     569360    `
+/1616           0           0     0     644     627168    `
+/1648           0           0     0     644     739552    `
+/1675           0           0     0     644     660832    `
+/1697           0           0     0     644     566744    `
