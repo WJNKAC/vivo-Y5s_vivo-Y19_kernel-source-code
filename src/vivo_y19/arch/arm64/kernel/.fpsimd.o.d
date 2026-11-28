@@ -15,7 +15,7 @@ fpsimd.o: arch/arm64/kernel/fpsimd.c include/linux/kconfig.h \
   include/uapi/linux/stddef.h arch/arm64/include/uapi/asm/posix_types.h \
   include/uapi/asm-generic/posix_types.h include/linux/poison.h \
   include/uapi/linux/const.h include/linux/kernel.h \
-  /home/desktop/k68/toolchain/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
+  /data/用户/项目/Kernel/Android-GKI/android12-5.10/prebuilts-master/clang/host/linux-x86/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
   include/linux/compiler.h arch/arm64/include/asm/barrier.h \
   include/asm-generic/barrier.h include/linux/kasan-checks.h \
   include/linux/bitops.h include/linux/bits.h \

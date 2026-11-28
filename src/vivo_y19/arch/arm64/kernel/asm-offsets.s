@@ -6,7 +6,7 @@
 main:                                   // @main
 .Lmain$local:
 .Lfunc_begin0:
-	.file	1 "/home/desktop/k68/src/arch/arm64/kernel/asm-offsets.c"
+	.file	1 "/data/\347\224\250\346\210\267/\351\241\271\347\233\256/Kernel/Android-noGKI/vivo_y19_source/src/vivo_y19/arch/arm64/kernel/asm-offsets.c"
 	.loc	1 37 0                  // arch/arm64/kernel/asm-offsets.c:37:0
 	.cfi_sections .debug_frame
 	.cfi_startproc
@@ -700,11 +700,11 @@ main:                                   // @main
 .Linfo_string1:
 	.asciz	"arch/arm64/kernel/asm-offsets.c" // string offset=155
 .Linfo_string2:
-	.asciz	"/home/desktop/k68/src" // string offset=187
+	.asciz	"/data/\347\224\250\346\210\267/\351\241\271\347\233\256/Kernel/Android-noGKI/vivo_y19_source/src/vivo_y19" // string offset=187
 .Linfo_string3:
-	.asciz	"main"                  // string offset=209
+	.asciz	"main"                  // string offset=257
 .Linfo_string4:
-	.asciz	"int"                   // string offset=214
+	.asciz	"int"                   // string offset=262
 	.ident	"Android (6443078 based on r383902) clang version 11.0.1 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79)"
 	.section	".note.GNU-stack","",@progbits
 	.section	.debug_line,"",@progbits

@@ -1,7 +1,7 @@
 process.o: arch/arm64/kernel/process.c include/linux/kconfig.h \
   include/generated/autoconf.h include/linux/compiler_types.h \
   include/linux/compiler-gcc.h include/linux/compiler-clang.h \
-  /home/desktop/k68/toolchain/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
+  /data/用户/项目/Kernel/Android-GKI/android12-5.10/prebuilts-master/clang/host/linux-x86/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
   include/linux/compat.h include/linux/types.h \
   include/uapi/linux/types.h \
   arch/arm64/include/generated/uapi/asm/types.h \

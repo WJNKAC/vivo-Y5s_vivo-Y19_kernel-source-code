@@ -18,7 +18,7 @@ io.o: arch/arm64/kernel/io.c include/linux/kconfig.h \
   arch/arm64/include/asm/bug.h include/linux/stringify.h \
   arch/arm64/include/asm/asm-bug.h arch/arm64/include/asm/brk-imm.h \
   include/asm-generic/bug.h include/linux/kernel.h \
-  /home/desktop/k68/toolchain/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
+  /data/用户/项目/Kernel/Android-GKI/android12-5.10/prebuilts-master/clang/host/linux-x86/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
   include/linux/linkage.h arch/arm64/include/asm/linkage.h \
   include/linux/bitops.h include/linux/bits.h \
   arch/arm64/include/asm/bitops.h \

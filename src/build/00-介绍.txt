@@ -58,6 +58,10 @@ k68/k6853/k6875/k6889 多个平台项目），本机实际使用：
 
 四、构建方法
 ------------
+!! 必须先进入 build 目录 !!（脚本用相对路径识别源码树）
+
+  cd "/data/用户/项目/Kernel/Android-noGKI/vivo_y19_source/src/build"
+
   01-env.sh        环境变量（工具链、ARCH、连接性内置开关）
   02-设置配置.sh   关键内核选项（KVM/exFAT/AW87XXX）
   03-manual-build.sh  实际编译

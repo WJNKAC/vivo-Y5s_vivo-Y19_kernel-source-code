@@ -20,7 +20,7 @@ smp.o: arch/arm64/kernel/smp.c include/linux/kconfig.h \
   include/linux/resource_ext.h include/linux/list.h \
   include/linux/poison.h include/uapi/linux/const.h \
   include/linux/kernel.h \
-  /home/desktop/k68/toolchain/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
+  /data/用户/项目/Kernel/Android-GKI/android12-5.10/prebuilts-master/clang/host/linux-x86/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
   include/linux/linkage.h include/linux/stringify.h \
   include/linux/export.h arch/arm64/include/asm/linkage.h \
   include/linux/bitops.h include/linux/bits.h \

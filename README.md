@@ -5,7 +5,7 @@
 ## 目录结构
 
 ```
-labs/
+vivo_y19_source/
 ├── README.md          ← 本文件（唯一的根级文件）
 ├── docs/              ← 当前有效文档
 │   ├── STATE.md                 当前实现状态总览

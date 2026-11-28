@@ -44,7 +44,7 @@ time.o: arch/arm64/kernel/time.c include/linux/kconfig.h \
   arch/arm64/include/asm/linkage.h include/linux/list.h \
   include/linux/poison.h include/uapi/linux/const.h \
   include/linux/kernel.h \
-  /home/desktop/k68/toolchain/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
+  /data/用户/项目/Kernel/Android-GKI/android12-5.10/prebuilts-master/clang/host/linux-x86/clang-r383902/lib64/clang/11.0.1/include/stdarg.h \
   include/linux/log2.h include/linux/printk.h include/linux/init.h \
   include/linux/kern_levels.h include/linux/dynamic_debug.h \
   arch/arm64/include/generated/asm/preempt.h \

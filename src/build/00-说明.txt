@@ -6,7 +6,7 @@
 CONFIG_WLAN_DRV_BUILD_IN 不在 .config 里生效！connectivity 的 Makefile 用
 ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),) 判断，只能通过环境变量传入：
 
-  env CONFIG_WLAN_DRV_BUILD_IN=y CONFIG_MTK_TC10_FEATURE=y bash mk.sh -j8 Image
+  bash 03-manual-build.sh Image        # 01-env.sh 里已 export 好这两个变量
 
 漏了这个变量的后果：WMT/BT/WiFi/GPS/FM 全部退回厂商模块路线，而厂商
 wmt_drv.ko 的 access_ok 地址布局与本内核不符，连接性直接不可用。
@@ -49,12 +49,13 @@ firmware_class.path=/vendor/firmware 提供，不要删这条参数。
 
 6. 打包与刷机
 -------------
-  kptools unpack boot.img
-  cp arch/arm64/boot/Image kernel
-  kptools repack boot.img     -> new-boot.img
+  cd <labs>/history/tools/kptools
+  ./kptools unpack boot_base.img
+  cp <labs>/src/vivo_y19/arch/arm64/boot/Image kernel
+  ./kptools repack boot_base.img    -> new-boot.img
   fastboot flash boot new-boot.img
 
-基底镜像：labs/Y19/images/boot_base.img
+基底镜像：<labs>/history/images/boot_base.img
 
 7. 与原厂对照时的注意事项
 -------------------------
