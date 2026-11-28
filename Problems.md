@@ -4,7 +4,7 @@
 
 ## 已修复（不再跟踪）
 
-连接性内置、传感器事件结构、外放 AW87339 功放、WiFi RSSI/速率、exFAT、KVM（含两个 4.14 补丁）、TF 卡挂载、APatch 支持。
+连接性内置、传感器事件结构、外放 AW87339 功放、WiFi RSSI/速率、exFAT、KVM（含两个 4.14 补丁）、TF 卡挂载、APatch 支持、**WebView/zygote 崩溃（CONFIG_DEBUG_FS，见 docs/DEBUGFS_FIX.md）**。
 
 ---
 

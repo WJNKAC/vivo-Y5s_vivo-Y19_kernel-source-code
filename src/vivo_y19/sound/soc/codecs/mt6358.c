@@ -7821,7 +7821,9 @@ static int mt6358_platform_driver_probe(struct platform_device *pdev)
 	priv->dev = &pdev->dev;
 
 	y19_reg_priv = priv;
+#ifdef CONFIG_DEBUG_FS
 	debugfs_create_file("y19_reg", 0200, NULL, NULL, &y19_reg_fops);
+#endif
 
 #ifndef CONFIG_MTK_PMIC_WRAP
 	priv->regmap = devm_regmap_init(&pdev->dev, NULL, NULL, &mt6358_regmap);
