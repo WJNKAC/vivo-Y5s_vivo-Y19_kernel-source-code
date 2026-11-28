@@ -40,3 +40,11 @@ src/vivo_y19/arch/arm64/kernel/vdso/vdso.so
 # ==== usr/ 下的构建产物 ====
 src/vivo_y19/usr/gen_init_cpio
 src/vivo_y19/usr/initramfs_data.cpio
+
+# ==== 更多构建产物 ====
+src/vivo_y19/Module.symvers
+src/vivo_y19/modules.order
+src/vivo_y19/kernel/config_data.gz
+src/vivo_y19/arch/arm64/kernel/vdso/vdso.so
+src/vivo_y19/arch/arm64/kernel/vdso/vdso.so.dbg
+src/vivo_y19/arch/arm64/kernel/vdso-offsets.h
