@@ -49,6 +49,7 @@
 #include <linux/err.h>	/* IS_ERR, PTR_ERR */
 #include <linux/reboot.h>	/*kernel_power_off*/
 #include <linux/proc_fs.h>
+#include <linux/seq_file.h>
 #include <linux/of_fdt.h>	/*of_dt API*/
 #include <linux/of_platform.h>  /*of_find_node_by_name*/
 #include <linux/irq.h>
@@ -450,6 +451,32 @@ static int y19_batt_cap_from_ocv(int vbat_mv)
 }
 
 /* process context only: reads PMIC ADC */
+/*
+ * Y19: capacity smoothing mode.
+ *
+ * The stock kernel reports capacity from battery_common.c's software fuel
+ * gauge, which never jumps: UI_SOC moves by at most 1% per update and only
+ * after a minimum interval:
+ *
+ *     if (timer_counter >= cust_sync_time / BAT_TASK_PERIOD)
+ *             BMT_status.UI_SOC++;                    // charging
+ *     if (timer_counter == npercent_tracking_time / BAT_TASK_PERIOD)
+ *             BMT_status.UI_SOC--;                    // discharging
+ *
+ * Our OCV fallback used to assign the looked-up value directly, so a noisy
+ * VBAT during boot made the UI jump 95 -> 91 -> 85 -> 93 -> 96 -> 98.
+ *
+ * mode 0: raw OCV value (previous behaviour, for A/B testing)
+ * mode 1: smoothed, mimics battery_common (default)
+ *
+ * Switch at runtime:
+ *     echo 0 > /proc/y19_batt_mode
+ *     cat /proc/y19_batt_mode
+ */
+static int y19_batt_mode = 1;
+#define Y19_SOC_STEP_MS 30000	/* at most one step per 30 s, like the stock */
+static unsigned long y19_batt_last_step;
+
 void battery_y19_refresh_capacity(void)
 {
 	int cap, vbat;
@@ -459,13 +486,81 @@ void battery_y19_refresh_capacity(void)
 
 	vbat = pmic_get_battery_voltage();
 	cap = y19_batt_cap_from_ocv(vbat);
-	if (cap < 0 || cap == y19_batt_cap_cache)
+	if (cap < 0)
 		return;
 
-	bm_err("[y19_batt] capacity fallback %d%% (vbat %d mV, uisoc %d)\n",
-		cap, vbat, gm.ui_soc);
+	if (y19_batt_mode == 1 && y19_batt_cap_cache >= 0 &&
+	    cap != y19_batt_cap_cache) {
+		unsigned long now = jiffies;
+
+		if (time_before(now, y19_batt_last_step +
+				msecs_to_jiffies(Y19_SOC_STEP_MS)))
+			return;
+		/* move at most 1% towards the target */
+		if (cap > y19_batt_cap_cache)
+			cap = y19_batt_cap_cache + 1;
+		else
+			cap = y19_batt_cap_cache - 1;
+		y19_batt_last_step = now;
+	}
+
+	if (cap == y19_batt_cap_cache)
+		return;
+
+	bm_err("[y19_batt] capacity fallback %d%% (vbat %d mV, uisoc %d, mode %d)\n",
+		cap, vbat, gm.ui_soc, y19_batt_mode);
 	y19_batt_cap_cache = cap;
 }
+
+static int y19_batt_mode_show(struct seq_file *m, void *v)
+{
+	seq_printf(m, "%d\n", y19_batt_mode);
+	return 0;
+}
+
+static int y19_batt_mode_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, y19_batt_mode_show, NULL);
+}
+
+static ssize_t y19_batt_mode_write(struct file *file,
+				   const char __user *ubuf, size_t count,
+				   loff_t *ppos)
+{
+	char kbuf[8] = {0};
+	int val;
+
+	if (count >= sizeof(kbuf))
+		return -EINVAL;
+	if (copy_from_user(kbuf, ubuf, count))
+		return -EFAULT;
+	if (kstrtoint(kbuf, 10, &val))
+		return -EINVAL;
+	if (val != 0 && val != 1)
+		return -EINVAL;
+
+	y19_batt_mode = val;
+	y19_batt_last_step = jiffies;	/* allow an immediate next step */
+	bm_err("[y19_batt] mode -> %d (%s)\n", val,
+	       val ? "smoothed" : "raw OCV");
+	return count;
+}
+
+static const struct file_operations y19_batt_mode_fops = {
+	.owner = THIS_MODULE,
+	.open = y19_batt_mode_open,
+	.read = seq_read,
+	.llseek = seq_lseek,
+	.release = single_release,
+	.write = y19_batt_mode_write,
+};
+
+static int __init y19_batt_mode_init(void)
+{
+	proc_create("y19_batt_mode", 0644, NULL, &y19_batt_mode_fops);
+	return 0;
+}
+late_initcall(y19_batt_mode_init);
 
 static int y19_batt_capacity(const struct battery_data *d)
 {
