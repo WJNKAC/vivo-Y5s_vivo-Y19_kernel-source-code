@@ -587,7 +587,16 @@ void do_connection_work(struct work_struct *data)
 	usb_connected = usb_cable_connected();
 
 	/* additional check operation here */
-	if (musb_force_on)
+	/* Y19: musb_force_on is set to 1 whenever CONFIG_VIVO_CHARGING_NEW_ARCH
+	 * is absent (usb20.c probe), which forced usb_on = true for EVERY
+	 * operation -- including CONNECTION_OPS_DISC.  The disconnect work then
+	 * fell into "do nothing" and musb_stop() never ran, so a pulled cable
+	 * left the gadget "configured" and userspace kept showing "USB
+	 * connected".  A explicit disconnect must win over the force-on flag.
+	 */
+	if (work->ops == CONNECTION_OPS_DISC)
+		usb_on = usb_connected;
+	else if (musb_force_on)
 		usb_on = true;
 	else if (work->ops == CONNECTION_OPS_CHECK)
 		usb_on = usb_connected;
