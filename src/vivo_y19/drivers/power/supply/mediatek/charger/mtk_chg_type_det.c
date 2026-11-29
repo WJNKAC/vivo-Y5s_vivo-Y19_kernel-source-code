@@ -784,3 +784,38 @@ MODULE_AUTHOR("MediaTek");
 MODULE_LICENSE("GPL v2");
 
 #endif /* CONFIG_MTK_FPGA */
+
+/* Y19: one-shot USB state dump for debugging the "still connected after
+ * unplug" problem.  Shows every layer of the detection chain.
+ */
+extern bool usb_cable_connected(void);
+
+static int y19_usb_state_show(struct seq_file *m, void *v)
+{
+	enum charger_type t = mt_get_charger_type();
+
+	seq_printf(m, "chrdet       = %d\n", upmu_is_chr_det());
+	seq_printf(m, "chg_type     = %d\n", t);
+	seq_printf(m, "cable_conn   = %d\n", usb_cable_connected());
+	return 0;
+}
+
+static int y19_usb_state_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, y19_usb_state_show, NULL);
+}
+
+static const struct file_operations y19_usb_state_fops = {
+	.owner = THIS_MODULE,
+	.open = y19_usb_state_open,
+	.read = seq_read,
+	.llseek = seq_lseek,
+	.release = single_release,
+};
+
+static int __init y19_usb_state_init(void)
+{
+	proc_create("y19_usb_state", 0444, NULL, &y19_usb_state_fops);
+	return 0;
+}
+late_initcall(y19_usb_state_init);
