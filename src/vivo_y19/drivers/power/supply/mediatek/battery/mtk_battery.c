@@ -421,6 +421,16 @@ static int y19_fg_soc_x10 = -1;
 static int y19_fg_last_coulomb;
 #define Y19_BATT_MAH 4000	/* design capacity, from charge_counter */
 
+/* RTC spare register helpers (drivers/mfd/mt6358-misc.c).  The stock
+ * firmware persists the UI SOC there (fgauge_get_rtc_ui_soc masks the
+ * low 7 bits) so that a reboot does not lose the charge estimate.
+ * Those functions are built into the same image, but are not exported and
+ * have no prototype in a shared header. */
+extern int get_rtc_spare_fg_value(void);
+extern int set_rtc_spare_fg_value(int val);
+
+static int y19_rtc_soc_last = -1;
+
 static const unsigned short y19_ocv_mv[21] = {
 	4327, 4264, 4209, 4157, 4106, 4064, 3996, 3956, 3913, 3870, 3841,
 	3819, 3803, 3789, 3782, 3774, 3758, 3730, 3700, 3681, 3498
@@ -499,6 +509,26 @@ void battery_y19_refresh_capacity(void)
 	 * which made capacity come out ~10% low: the stock kernel reports
 	 * 100% at 4414 mV while our lookup sat around 4.2x V.
 	 */
+	/* First call after boot: try the SOC persisted in the RTC spare
+	 * register before falling back to the OCV lookup.
+	 */
+	if (y19_batt_cap_cache < 0) {
+		int rtc_soc = get_rtc_spare_fg_value();
+
+		if (rtc_soc >= 1 && rtc_soc <= 100) {
+			y19_batt_cap_cache = rtc_soc;
+			y19_rtc_soc_last = rtc_soc;
+			if (y19_batt_mode == 2 && y19_fg_soc_x10 < 0) {
+				/* seed the coulomb tracker from the persisted value */
+				y19_fg_soc_x10 = rtc_soc * 10;
+				y19_fg_last_coulomb = gauge_get_coulomb();
+			}
+			bm_err("[y19_batt] restored %d%% from RTC spare (mode %d)\n",
+			       rtc_soc, y19_batt_mode);
+			return;	/* do not let the OCV lookup overwrite it */
+		}
+	}
+
 	vbat = battery_main.BAT_batt_vol;
 	if (vbat <= 0)
 		vbat = pmic_get_battery_voltage();
@@ -564,6 +594,11 @@ void battery_y19_refresh_capacity(void)
 	bm_err("[y19_batt] capacity fallback %d%% (vbat %d mV, uisoc %d, mode %d)\n",
 		cap, vbat, gm.ui_soc, y19_batt_mode);
 	y19_batt_cap_cache = cap;
+
+	if (cap != y19_rtc_soc_last) {
+		y19_rtc_soc_last = cap;
+		set_rtc_spare_fg_value(cap);
+	}
 }
 
 static int y19_batt_mode_show(struct seq_file *m, void *v)
