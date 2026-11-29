@@ -416,6 +416,11 @@ static int y19_batt_probe_done;
  * vs the profile's 4327 mV 100% point. */
 #define Y19_OCV_OFFSET_MV 72
 
+/* mode 2 state: SOC in 0.1%% units, -1 = not seeded yet */
+static int y19_fg_soc_x10 = -1;
+static int y19_fg_last_coulomb;
+#define Y19_BATT_MAH 4000	/* design capacity, from charge_counter */
+
 static const unsigned short y19_ocv_mv[21] = {
 	4327, 4264, 4209, 4157, 4106, 4064, 3996, 3956, 3913, 3870, 3841,
 	3819, 3803, 3789, 3782, 3774, 3758, 3730, 3700, 3681, 3498
@@ -520,6 +525,37 @@ void battery_y19_refresh_capacity(void)
 		else
 			cap = y19_batt_cap_cache - 1;
 		y19_batt_last_step = now;
+	}
+
+	/* mode 2: seed from OCV once, then follow the hardware fuel gauge's
+	 * coulomb counter.  This is what the stock firmware effectively does:
+	 * battery_meter_reset() takes the current SOC as the starting point
+	 * (reset_parameter_dod_full) and tracks from there, instead of
+	 * re-deriving SOC from a noisy instantaneous voltage every time.
+	 */
+	if (y19_batt_mode == 2) {
+		int columb = gauge_get_coulomb();
+
+		if (y19_fg_soc_x10 < 0) {
+			y19_fg_soc_x10 = cap * 10;
+			y19_fg_last_coulomb = columb;
+			bm_err("[y19_batt] FG seed %d.%d%% from OCV, coulomb %d\n",
+			       cap, 0, columb);
+			cap = y19_fg_soc_x10 / 10;
+		} else {
+			int delta = columb - y19_fg_last_coulomb;
+
+			y19_fg_last_coulomb = columb;
+			/* coulomb counter is in 0.1 mAh, capacity in mAh */
+			y19_fg_soc_x10 += (delta * 1000) / (Y19_BATT_MAH * 10);
+			if (y19_fg_soc_x10 > 1000)
+				y19_fg_soc_x10 = 1000;
+			if (y19_fg_soc_x10 < 0)
+				y19_fg_soc_x10 = 0;
+			cap = y19_fg_soc_x10 / 10;
+			bm_err("[y19_batt] FG track %d.%d%% (coulomb %d, delta %d)\n",
+			       cap, y19_fg_soc_x10 % 10, columb, delta);
+		}
 	}
 
 	if (cap == y19_batt_cap_cache)
