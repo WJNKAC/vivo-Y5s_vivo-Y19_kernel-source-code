@@ -124,3 +124,84 @@ bq25890-charger 7-006a: no irq resource, running without status interrupts
 2. **判断"原厂"的方法**：看内核版本串的时间戳，真正的原厂是 `Tue Aug 31 12:39:23 CST 2021`。
 3. **关掉一个驱动前要确认没有别人顶替**——bq 驱动是我们唯一的充电通路。
 4. **源码树缺 vivo 专有代码是根本限制**，很多功能只能靠通用 MTK/上游实现顶替，行为会有差异。
+
+---
+
+# 附录：关机充电动画不显示的排查（2026-11-29）
+
+## 现象
+
+- 原厂 boot：警告画面 → 充电动画 → 正常熄屏
+- 我们的 boot：警告 → 黑屏 → 警告 → 黑屏 → 无限循环
+
+## 充电动画的实现
+
+`/system/etc/init/kpoc_charger.rc`：
+
+```
+on charger
+    start kpoc_charger
+
+service kpoc_charger /system/bin/kpoc_charger
+    class charger
+    group system wakelock
+    capabilities BLOCK_SUSPEND SYS_ADMIN SYS_BOOT
+```
+
+动画由 `/system/bin/kpoc_charger`（33KB，vivo 自带）直接画到 framebuffer。它读取这些节点：
+
+| 节点 | 我们的内核 |
+|---|---|
+| `/sys/class/power_supply/ac/online` | ✅ 存在（充电时 =1） |
+| `/sys/class/power_supply/battery/current_now` | ✅ 存在 |
+| `/sys/class/power_supply/battery/resistance` | ❌ **不存在** |
+| `/sys/class/BOOT/BOOT/boot/boot_mode` | ✅ 存在 |
+| `/dev/graphics/fb0` | ✅ 存在（system graphics） |
+| `/sys/class/leds/lcd-backlight/max_brightness` | ✅ 存在（2047） |
+
+## 循环的直接原因（已修复）
+
+`drivers/power/supply/mediatek/charger/mtk_charger.c`：
+
+```c
+static void kpoc_power_off_check(struct charger_manager *info)
+{
+	if (boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT || ...) {
+		if (atomic_read(&info->enable_kpoc_shdn)) {
+			vbus = battery_get_vbus();
+			if (vbus >= 0 && vbus < 2500 && !mt_charger_plugin()) {
+				kernel_power_off();      /* ← 主动关机 */
+			}
+		}
+	}
+}
+```
+
+两个条件在我们的配置下同时成立：
+
+1. `mt_charger_plugin()` 返回 `cti->plugin`，该值只由 **TCPC 插拔通知**更新。
+   而 `CONFIG_MTK_USB_TYPEC` / `CONFIG_TYPEC_TCPM` 都关闭，`cti->plugin` 恒为 0
+   → `!mt_charger_plugin()` 恒为 true。
+2. 充电线程首次轮询时电池驱动可能未就绪，`battery_get_vbus()` 返回 0
+   → `vbus >= 0 && vbus < 2500` 成立。
+
+结果：进充电模式后第一次轮询就 `kernel_power_off()`，LK 又检测到充电器再启动，形成
+「警告 → 黑屏 → 警告」的死循环。
+
+**处理**：注释掉 `kpoc_power_off_check(info);` 调用（编译器确认 `unused function` 警告）。
+副作用：关机充电模式下拔掉充电器不会自动关机（正常使用影响很小）。
+
+## 与真原厂的差异
+
+真原厂内核（`magisk_patch_ref.img`，`#1 SMP PREEMPT Tue Aug 31 12:39:23 CST 2021`）
+的配置里**完全没有** `CONFIG_MTK_KERNEL_POWER_OFF_CHARGING` 这个符号——vivo 用自己的
+充电框架（`VIVO_CHARGING_NEW_ARCH=y`、`VIVO_*_CHARGING` 系列）接管关机充电，
+不走 MTK 这段 KPOC 代码。我们的树没有这些 vivo 符号，只能沿用 MTK 实现。
+
+## 待验证
+
+刷入取消 KPOC 关机检查的内核后，需要实测：
+
+1. 关机 + 插充电器 → 是否还循环？
+2. 如果不循环，充电动画是否出现？
+3. 如果仍无动画，重点查 `battery/resistance` 缺失是否让 `kpoc_charger` 提前退出。
