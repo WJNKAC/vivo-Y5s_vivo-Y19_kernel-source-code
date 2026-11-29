@@ -217,3 +217,48 @@ static void kpoc_power_off_check(struct charger_manager *info)
 ```
 
 即原厂内核同样没有这个属性，其充电动画仍正常 → `kpoc_charger` 能容忍该节点缺失。
+
+## 充电模式的判定链路（完整）
+
+内核在 `mtk_chg_type_det.c` 里判定是否处于关机充电模式：
+
+```c
+ret = get_boot_mode();
+if (ret == KERNEL_POWER_OFF_CHARGING_BOOT || ret == LOW_POWER_OFF_CHARGING_BOOT)
+	cti->tcpc_kpoc = true;
+pr_info("%s KPOC(%d)\n", __func__, cti->tcpc_kpoc);
+```
+
+- `boot_mode` 来自 LK 写入的 boot tag，内核通过
+  `/sys/class/BOOT/BOOT/boot/boot_mode` 暴露给用户空间
+- 正常启动：`boot_mode = 0`，日志 `mt_charger_probe KPOC(0)`
+- 关机充电：`boot_mode = 8`（`KERNEL_POWER_OFF_CHARGING_BOOT`），应为 `KPOC(1)`
+
+两处会导致 `kernel_power_off()` 的路径：
+
+1. **`kpoc_power_off_check()`**（`mtk_charger.c`）——已注释禁用
+   条件：`vbus >= 0 && vbus < 2500 && !mt_charger_plugin()`
+2. **TCPC 拔插通知里的 KPOC 分支**（`mtk_chg_type_det.c:392`）
+   ```c
+   if (cti->tcpc_kpoc) {
+       vbus = battery_get_vbus();
+       queue_work(pwr_off_wq, &cti->pwr_off_work);
+   }
+   ```
+   需要有 TCPC 驱动发出 `TCP_NOTIFY_TYPEC_STATE`；本内核未开
+   `CONFIG_MTK_USB_TYPEC`，该路径不会触发。
+
+## 当前验证状态
+
+设备运行的 `#4` 内核已禁用路径 1。当前正常启动下：
+
+```
+/sys/class/power_supply/   → ac battery bq25890-charger charger usb
+/sys/class/BOOT/BOOT/boot/boot_mode → 0
+dmesg: mt_charger_probe KPOC(0)
+```
+
+`kpoc_charger` 的 18 个依赖库全部存在于 `/system/lib`，`/dev/graphics/fb0`、
+背光节点也都在——动画程序的运行条件齐备。
+
+剩下只需要实测充电模式是否还会循环。
