@@ -154,7 +154,7 @@ service kpoc_charger /system/bin/kpoc_charger
 |---|---|
 | `/sys/class/power_supply/ac/online` | ✅ 存在（充电时 =1） |
 | `/sys/class/power_supply/battery/current_now` | ✅ 存在 |
-| `/sys/class/power_supply/battery/resistance` | ❌ **不存在** |
+| `/sys/class/power_supply/battery/resistance` | ❌ 不存在（**但原厂内核同样不存在**，已排除） |
 | `/sys/class/BOOT/BOOT/boot/boot_mode` | ✅ 存在 |
 | `/dev/graphics/fb0` | ✅ 存在（system graphics） |
 | `/sys/class/leds/lcd-backlight/max_brightness` | ✅ 存在（2047） |
@@ -205,3 +205,15 @@ static void kpoc_power_off_check(struct charger_manager *info)
 1. 关机 + 插充电器 → 是否还循环？
 2. 如果不循环，充电动画是否出现？
 3. 如果仍无动画，重点查 `battery/resistance` 缺失是否让 `kpoc_charger` 提前退出。
+
+## 排除项：battery/resistance
+
+`/system/bin/kpoc_charger` 的字符串里引用了 `battery/resistance`，一开始怀疑是该节点缺失
+导致动画程序提前退出。但对比内核二进制后排除：
+
+```
+"resistance" 作为独立 power_supply 属性名：原厂内核 = 0 处，我们的内核 = 0 处
+（出现的 resistance-ratio / meter_io_resistance / fg_dump_table 均无关）
+```
+
+即原厂内核同样没有这个属性，其充电动画仍正常 → `kpoc_charger` 能容忍该节点缺失。
