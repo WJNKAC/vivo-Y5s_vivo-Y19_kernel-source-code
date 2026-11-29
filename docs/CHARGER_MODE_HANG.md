@@ -161,3 +161,64 @@ wdtk-0:323 ~ wdtk-7:333  （8 个喂狗线程，定时唤醒）
 | `history/images/m236_diag_normalboot.img` | 强制正常启动诊断版（未测试） |
 | `/tmp/expdb.bin` | 从设备 dump 的 expdb（含 LK 日志与复位记录） |
 | `/tmp/console-ramoops.txt` | 诊断版留下的 pstore 日志（误报记录） |
+
+---
+
+## 附录：为什么拿不到死锁现场（2026-11-29 静态分析结论）
+
+expdb 里已经出现了 FIQ 触发的痕迹：
+
+```
+RAM_CONSOLE wdt_status 0x2, fiq_step 0x21, exp_type 0x2
+```
+
+（正常启动时是 `fiq_step 0x0, exp_type 0x0`）
+
+这说明看门狗的 FIQ 处理器被触发过——**CPU 卡死（硬死锁）导致没人喂狗**。
+这也解释了 softlockup 检测器为什么没报告：硬死锁时所有 CPU 都卡住，
+连 `watchdog/N` 内核线程都没机会运行。
+
+### 那为什么没有寄存器/调用栈？
+
+转储路径：
+
+```c
+/* drivers/watchdog/mtk_wdt.c */
+#ifdef CONFIG_FIQ_GLUE
+static void wdt_fiq(void *arg, void *regs, void *svc_sp)
+{
+	aee_wdt_fiq_info(arg, regs, svc_sp);   /* 保存现场 */
+}
+#endif
+```
+
+两个断点：
+
+1. **`CONFIG_MTK_AEE_FEATURE` 未开启**
+   ```
+   # CONFIG_MTK_AEE_FEATURE is not set
+   # CONFIG_MTK_AEE_AED is not set
+   CONFIG_MTK_AEE_IPANIC=y
+   ```
+   而 `aee_wdt_fiq_info()` 在 `drivers/misc/mediatek/aee/common/dummy.c` 里是
+   **`__weak` 空实现**，全树没有真实的强符号实现。
+
+2. **`select FIQ_GLUE` 的条件不满足**
+   ```
+   config MTK_AEE_FEATURE
+       select FIQ_GLUE if !TRUSTONIC_TEE_SUPPORT && !ARM_PSCI && !TRUSTY
+   ```
+   本内核 `CONFIG_TRUSTONIC_TEE_VERSION=500`，TEE 存在时 FIQ 由安全世界接管，
+   正常世界拿不到。
+
+### 结论
+
+**软件侧已无可用取证手段**：不是找不到方法，而是：
+
+- 死锁 → 不是 panic → pstore 不记录
+- 死锁 → watchdog 线程跑不起来 → softlockup 检测器失效
+- FIQ dump → AEE 功能未编译 + TEE 接管 → 无寄存器转储
+- expdb → 只有 LK 日志和复位记录，没有内核现场
+
+要继续只能接串口（MTK UART 测试点），或者引入 pmsg 心跳类的阶段标记方案
+（只能定位到"卡在哪个初始化阶段"，拿不到调用栈）。
