@@ -180,3 +180,60 @@ charger: pwrkeys[1]:107
 | `history/analysis/stock.elf` | 原厂内核 + 56,836 个恢复的符号（35MB，gitignore） |
 | `history/analysis/README.md` | 复现方法与关键地址索引 |
 | `docs/CHARGER_MODE_HANG.md` | 充电动画本身的完整排查记录 |
+
+---
+
+# ✅ 最终结论（2026-11-29 晚，实测确认）
+
+## 按键"不响应"的真正原因：不是按键坏了
+
+用户实测确认，在 `m244` 内核（`#17`）上**按键工作正常**。
+
+也就是说，此前"按键完全无响应"并不是按键链路的问题，而是：
+
+```
+charger_voltage 节点缺失
+  ↓
+kpoc_charger 判定"没有充电源"（charging source not available）
+  ↓
+① 提前 stop_backlight  →  动画只显示一瞬
+② 主循环提前退出       →  根本没进入按键监听循环
+  ↓
+用户观察到的现象："动画短" + "按键不响应"
+```
+
+补上 `/sys/devices/platform/battery/charger_voltage` 后：
+
+- 动画正常显示
+- **按键也恢复了**
+
+**一个修复同时解决了两个症状。**
+
+## 实测证据
+
+```
+#17 SMP PREEMPT Sun Nov 29 17:16:47 CST 2026
+/sys/devices/platform/battery/charger_voltage = 4901 mV
+/sys/class/power_supply/ac/online             = 1
+/sys/class/power_supply/battery/current_now   = 10600
+```
+
+三个条件全部满足 `kpoc_charger` 在 `0x58e8` 处的判断要求。
+
+## 对前文"时序疑点"的修正
+
+第四节推测的"`gf-keys` 的 probe 时序晚于 `kpoc_charger` 的 `scan_dir()`"
+**不成立**——按键实际可用，说明设备在扫描时已存在。
+
+`gf_probe` 不依赖用户态服务这一点也印证了这个结论。
+
+## 最终修复清单
+
+| # | 修复 | 文件 | 解决的问题 |
+|---|---|---|---|
+| 1 | 充电模式下跳过 `mtk_charger` 初始化 | `mtk_charger.c` | 硬死锁（动画完全不显示） |
+| 2 | `ac/online` 的 PMIC CHRDET 兜底 | `mtk_chg_type_det.c` | 充电源判断 |
+| 3 | `current_now` 的 PMIC CHRDET 兜底 | `mtk_battery.c` | 电流符号 |
+| 4 | 补上 `charger_voltage` 属性 | `mtk_battery.c` | **动画时长 + 按键响应** |
+
+产物：`history/images/m244_charger_voltage.img`（内核 `#17`）
