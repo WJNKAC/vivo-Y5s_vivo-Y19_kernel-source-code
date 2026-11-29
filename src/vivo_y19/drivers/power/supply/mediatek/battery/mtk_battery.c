@@ -484,7 +484,15 @@ void battery_y19_refresh_capacity(void)
 	if (battery_main.BAT_CAPACITY >= 0)
 		return;		/* real fuel gauge reporting, nothing to do */
 
-	vbat = pmic_get_battery_voltage();
+	/* Use the very same voltage the userspace sees as voltage_now
+	 * (BAT_batt_vol, refreshed by battery_get_bat_voltage()).  Reading
+	 * pmic_get_battery_voltage() here gave a value roughly 200 mV lower,
+	 * which made capacity come out ~10% low: the stock kernel reports
+	 * 100% at 4414 mV while our lookup sat around 4.2x V.
+	 */
+	vbat = battery_main.BAT_batt_vol;
+	if (vbat <= 0)
+		vbat = pmic_get_battery_voltage();
 	cap = y19_batt_cap_from_ocv(vbat);
 	if (cap < 0)
 		return;
