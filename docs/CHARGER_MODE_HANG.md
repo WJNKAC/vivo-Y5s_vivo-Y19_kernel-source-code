@@ -349,3 +349,104 @@ case POWER_SUPPLY_PROP_ONLINE:
 | 6. 实施：`mtk_charger` 充电模式跳过 | ✅ **动画能显示了** |
 | 7. 实施：`ac/online` CHRDET 兜底 | 待测（目标：修动画时长） |
 | 8. 移除诊断配置 | ✅ 设备恢复稳定 |
+
+---
+
+# 关机充电动画时长：逆向 kpoc_charger 找到根因（2026-11-29）
+
+## 逆向环境
+
+没有 Ghidra/radare2，用 objdump + 自写脚本完成：
+
+```bash
+arm-linux-gnueabihf-objdump -d --disassembler-options=force-thumb \
+    /tmp/kpoc_charger > /tmp/kc.asm      # 5,179 行
+```
+
+`kpoc_charger` 是 **Thumb-2 编码的 32 位 ARM ELF**，11,440 字节，
+部分动态符号保留。
+
+### 关键技术点：PIC 字符串取址
+
+```asm
+ldr r1, [pc, #28]  @ (4528)    ; 从字面量池取偏移
+add r1, pc                      ; 加上 PC 得到字符串地址
+```
+
+- `.text` 段的 VA 与文件偏移差 **0x1000**（VA 0x44fc = file 0x34fc）
+- `.rodata` 段 VA == 文件偏移
+- Thumb 模式下 `add rX, pc` 的 PC = `(指令地址 + 4) & ~3`
+
+## 充电源判断函数（0x58e8）
+
+```asm
+58f0: bl 4538    ; get_int_value("/sys/class/power_supply/ac/online")        → r4
+58fa: bl 4538    ; get_int_value(...)                                        → r5
+5904: bl 4538    ; get_int_value(...)                                        → r6
+590e: bl 4538    ; get_int_value("/sys/devices/platform/battery/charger_voltage") → r7
+
+5928: movw r0, #2499        ; 阈值 2499 mV
+592e: cmp  r7, r0
+5930: it hi / movhi r1, #1  ; r1 = (charger_voltage > 2499)
+
+5934: subs r0, r4, #1       ; 以下用 clz 判断各值是否为 0
+5938: clz  r0, r0
+5940: lsrs r0, r0, #5       ; r0 = (r4 == 0)
+...
+5950: orrs r0, r1           ; 返回值 = 四项的或
+```
+
+## 根因：属性名不一致
+
+| | 原厂内核 | 我们的内核 |
+|---|---|---|
+| 属性名 | **`charger_voltage`** | `ADC_Charger_Voltage` |
+| 挂载设备 | `/sys/devices/platform/battery/` | `/sys/devices/platform/charger/` |
+| 二进制中该字符串 | 1 处 | **0 处** |
+
+`kpoc_charger` 读不到 `charger_voltage` → 得到 0 mV → `0 < 2499` →
+判定"没有充电源" → 打印 `charging source not available at KPOC starup`
+→ 很快 `stop_backlight` → 动画一闪而过。
+
+## 修复
+
+在 `mtk_battery.c` 里给 **battery 设备**补上原厂属性名：
+
+```c
+static ssize_t show_charger_voltage(struct device *dev,
+				    struct device_attribute *attr, char *buf)
+{
+	int vbus = battery_get_vbus();
+
+	if (vbus < 0 || vbus > 20000)
+		vbus = 5000;	/* unknown -> assume a valid VBUS */
+	bm_err("[Y19] charger_voltage=%d mV\n", vbus);
+	return sprintf(buf, "%d\n", vbus);
+}
+static DEVICE_ATTR(charger_voltage, 0444, show_charger_voltage, NULL);
+```
+
+probe 里注册到 `&(dev->dev)`（即 `/sys/devices/platform/battery/`）。
+
+## 验证
+
+刷入 `#17` 后实测：
+
+```
+/sys/devices/platform/battery/charger_voltage  = 5033     ✅ > 2499
+/sys/class/power_supply/ac/online              = 1        ✅
+/sys/class/power_supply/battery/current_now    = 10600    ✅ 正值
+```
+
+`kpoc_charger` 检查的三个量全部符合"正在充电"。
+
+产物：`history/images/m244_charger_voltage.img`
+
+## 累计的四个修复
+
+| # | 修复 | 解决的问题 |
+|---|---|---|
+| 1 | `mtk_charger` 充电模式跳过 | 硬死锁（动画完全不显示） |
+| 2 | `ac/online` CHRDET 兜底 | kpoc_charger 的充电源判断 |
+| 3 | `current_now` CHRDET 兜底 | 电流符号（负值被当成放电） |
+| 4 | **`charger_voltage` 属性（改名 + 换设备）** | **动画时长的直接原因** |

@@ -509,6 +509,17 @@ static int battery_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_NOW:
 		b_ischarging = gauge_get_current(&fgcurrent);
+		/* Y19: the vendor fuel-gauge daemon (NETLINK_FGD peer) is not
+		 * present, so gauge_get_current()'s charging flag is not
+		 * reliable.  Fall back to the PMIC CHRDET register: if a
+		 * charger is physically attached the current must be positive,
+		 * otherwise userspace kpoc_charger reads a negative
+		 * battery/current_now, concludes "not charging" and stops the
+		 * power-off charging animation almost immediately.
+		 */
+		if (b_ischarging == false &&
+		    pmic_get_register_value(PMIC_RGS_CHRDET))
+			b_ischarging = true;
 		if (b_ischarging == false)
 			fgcurrent = 0 - fgcurrent;
 
@@ -1346,6 +1357,26 @@ static ssize_t store_Battery_Temperature(
 
 static DEVICE_ATTR(Battery_Temperature, 0664, show_Battery_Temperature,
 		   store_Battery_Temperature);
+
+/* Y19: the userspace kpoc_charger reads
+ * /sys/devices/platform/battery/charger_voltage and compares it against
+ * 2499 mV to decide whether a charging source is present.  The stock
+ * kernel exposes this attribute from the battery device; our tree only
+ * had "ADC_Charger_Voltage" on the charger device, so kpoc_charger read
+ * nothing (0 mV), concluded "charging source not available" and stopped
+ * the power-off charging animation right away.
+ */
+static ssize_t show_charger_voltage(struct device *dev,
+				    struct device_attribute *attr, char *buf)
+{
+	int vbus = battery_get_vbus();
+
+	if (vbus < 0 || vbus > 20000)
+		vbus = 5000;	/* unknown -> assume a valid VBUS */
+	bm_err("[Y19] charger_voltage=%d mV\n", vbus);
+	return sprintf(buf, "%d\n", vbus);
+}
+static DEVICE_ATTR(charger_voltage, 0444, show_charger_voltage, NULL);
 
 static ssize_t show_UI_SOC(
 	struct device *dev, struct device_attribute *attr,
@@ -4219,6 +4250,8 @@ static int __init battery_probe(struct platform_device *dev)
 #endif
 	ret = device_create_file(&(dev->dev), &dev_attr_Battery_Temperature);
 	ret = device_create_file(&(dev->dev), &dev_attr_UI_SOC);
+	ret_device_file = device_create_file(&(dev->dev),
+		&dev_attr_charger_voltage);
 
 	/* sysfs node */
 	ret_device_file = device_create_file(&(dev->dev),
