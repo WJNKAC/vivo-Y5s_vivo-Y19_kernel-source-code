@@ -501,15 +501,17 @@ static bool musb_hal_is_vbus_exist(void)
 {
 	bool vbus_exist;
 
-#ifdef BYPASS_PMIC_LINKAGE
-	DBG(0, "force on");
-	vbus_exist = true;
-#else
+	/* Y19: BYPASS_PMIC_LINKAGE used to force vbus_exist = true, which only
+	 * makes sense while the cable really carries VBUS.  do_disconnect_check_work()
+	 * keys off this value, so with the forced value a pulled cable was never
+	 * detected: the gadget stayed "configured" and userspace kept showing
+	 * "USB connected" forever.  VBUS itself is always readable from the PMIC,
+	 * so read it for real even in bypass mode.
+	 */
 #ifdef CONFIG_POWER_EXT
 	vbus_exist = upmu_get_rgs_chrdet();
 #else
 	vbus_exist = upmu_is_chr_det();
-#endif
 #endif
 
 	return vbus_exist;
