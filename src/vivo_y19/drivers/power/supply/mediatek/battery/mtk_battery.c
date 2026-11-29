@@ -612,7 +612,14 @@ static int battery_get_property(struct power_supply *psy,
 		 * battery/current_now, concludes "not charging" and stops the
 		 * power-off charging animation almost immediately.
 		 */
+		/* Same restriction as ac/online: only trust CHRDET while we
+		 * are in power-off charging mode.  In a normal boot a stale
+		 * CHRDET value would keep reporting a positive current after
+		 * the cable is unplugged.
+		 */
 		if (b_ischarging == false &&
+		    (get_boot_mode() == KERNEL_POWER_OFF_CHARGING_BOOT ||
+		     get_boot_mode() == LOW_POWER_OFF_CHARGING_BOOT) &&
 		    pmic_get_register_value(PMIC_RGS_CHRDET))
 			b_ischarging = true;
 		if (b_ischarging == false)

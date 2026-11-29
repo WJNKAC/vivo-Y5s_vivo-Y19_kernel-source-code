@@ -293,8 +293,16 @@ static int mt_ac_get_property(struct power_supply *psy,
 		 * "charging source not available at KPOC startup" and stops the
 		 * animation almost immediately.
 		 */
+		/* Only apply this fallback in power-off charging mode, where
+		 * mtk_charger is skipped so do_charger_detect() never runs and
+		 * chg_type stays CHARGER_UNKNOWN.  In a normal boot chg_type is
+		 * driven by bq25601_type_report_work and this fallback would
+		 * keep ac/online at 1 after the cable is unplugged.
+		 */
 		if (val->intval == 0 &&
 		    mtk_chg->chg_type == CHARGER_UNKNOWN &&
+		    (get_boot_mode() == KERNEL_POWER_OFF_CHARGING_BOOT ||
+		     get_boot_mode() == LOW_POWER_OFF_CHARGING_BOOT) &&
 		    pmic_get_register_value(PMIC_RGS_CHRDET))
 			val->intval = 1;
 		break;
