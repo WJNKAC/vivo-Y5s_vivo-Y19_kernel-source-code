@@ -590,7 +590,7 @@ static ssize_t y19_batt_mode_write(struct file *file,
 		return -EFAULT;
 	if (kstrtoint(kbuf, 10, &val))
 		return -EINVAL;
-	if (val != 0 && val != 1)
+	if (val < 0 || val > 2)
 		return -EINVAL;
 
 	y19_batt_mode = val;
