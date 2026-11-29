@@ -179,6 +179,16 @@ static void bq25601_type_report_work_func(struct work_struct *work)
 	bool vbus = false;
 
 	vbus_stat = bq25601_get_vbus_stat() & 0x7;
+
+	/* The BQ25601 is powered from VBUS.  When the cable is pulled it loses
+	 * power, the I2C read above fails and vbus_stat keeps its last value,
+	 * so the charger would stay reported as connected forever.  The PMIC's
+	 * CHRDET bit is powered by the PMIC itself and is therefore the
+	 * authoritative unplug signal.
+	 */
+	if (!pmic_get_register_value(PMIC_RGS_CHRDET))
+		vbus_stat = 0;
+
 	switch (vbus_stat) {
 	case 0x1:		/* USB SDP */
 		type = STANDARD_HOST;
