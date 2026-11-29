@@ -169,6 +169,8 @@ static void bq25601_dump_late_work_func(struct work_struct *work)
 	bq25601_dump_all_regs("stable");
 }
 
+static enum charger_type y19_last_reported_type = 0xff;
+
 static void bq25601_type_report_work_func(struct work_struct *work)
 {
 	struct power_supply *chg_psy;
@@ -215,23 +217,33 @@ static void bq25601_type_report_work_func(struct work_struct *work)
 		break;
 	}
 
-	chg_psy = power_supply_get_by_name("charger");
-	if (chg_psy) {
-		val.intval = vbus ? 1 : 0;
-		power_supply_set_property(chg_psy,
-					  POWER_SUPPLY_PROP_ONLINE, &val);
-		val.intval = type;
-		power_supply_set_property(chg_psy,
-					  POWER_SUPPLY_PROP_CHARGE_TYPE, &val);
-		power_supply_put(chg_psy);
-	}
+	/* Only push the state on a real change.  This work runs every 2 s and
+	 * mt_charger_set_property() calls mt_usb_connect()/mt_usb_disconnect()
+	 * for every CHARGE_TYPE update, so reporting unconditionally made the
+	 * kernel re-send "USB connected" to userspace every 2 seconds and the
+	 * disconnect event that follows an unplug was immediately overwritten.
+	 */
+	if (type != y19_last_reported_type) {
+		y19_last_reported_type = type;
 
-	usb_psy = power_supply_get_by_name("usb");
-	if (usb_psy) {
-		val.intval = vbus ? 1 : 0;
-		power_supply_set_property(usb_psy,
-					  POWER_SUPPLY_PROP_ONLINE, &val);
-		power_supply_put(usb_psy);
+		chg_psy = power_supply_get_by_name("charger");
+		if (chg_psy) {
+			val.intval = vbus ? 1 : 0;
+			power_supply_set_property(chg_psy,
+						  POWER_SUPPLY_PROP_ONLINE, &val);
+			val.intval = type;
+			power_supply_set_property(chg_psy,
+						  POWER_SUPPLY_PROP_CHARGE_TYPE, &val);
+			power_supply_put(chg_psy);
+		}
+
+		usb_psy = power_supply_get_by_name("usb");
+		if (usb_psy) {
+			val.intval = vbus ? 1 : 0;
+			power_supply_set_property(usb_psy,
+						  POWER_SUPPLY_PROP_ONLINE, &val);
+			power_supply_put(usb_psy);
+		}
 	}
 
 	{
