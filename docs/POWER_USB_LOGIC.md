@@ -198,3 +198,94 @@ cable_conn   = 0     ← vivo 层判定
 | `/tmp/dec3.txt` | RTC/PSYL 6 个函数 |
 | `/tmp/decusb.txt` | `issue_connection_work` |
 | `/tmp/decusb2.txt` | `do_connection_work` |
+
+---
+
+# 四、最终修复（已实测验证）
+
+## 真正的根因（第三层）
+
+经过三次尝试，最终定位到 `usb20.c` 的 `do_connection_work()`：
+
+```c
+usb_connected = usb_cable_connected();     /* = 0，判定正确 */
+
+if (musb_force_on)
+	usb_on = true;                          /* ← 覆盖了正确结果 */
+else if (work->ops == CONNECTION_OPS_CHECK)
+	usb_on = usb_connected;
+else
+	usb_on = (work->ops == CONNECTION_OPS_CONN ? true : false);
+```
+
+而 `musb_force_on` 在 probe 时被设成 1：
+
+```c
+/* usb20.c:2194 */
+#ifndef CONFIG_VIVO_CHARGING_NEW_ARCH
+	musb_force_on = 1;
+	DBG(0, "vivo charging not config, force set musb_force_on to 1\n");
+#endif
+```
+
+`CONNECTION_OPS` 枚举：
+
+```c
+enum CONNECTION_OPS {
+	CONNECTION_OPS_DISC = 0,     /* 拔线 */
+	CONNECTION_OPS_CHECK,        /* 检查 */
+	CONNECTION_OPS_CONN,         /* 插入 */
+};
+```
+
+**因为 `musb_force_on = 1`，连 `CONNECTION_OPS_DISC`（ops=0）都被强制成
+`usb_on = true`，于是走 `do nothing` 分支，`musb_stop()` 不执行。**
+
+## 修复
+
+让显式的断开操作优先：
+
+```c
+if (work->ops == CONNECTION_OPS_DISC)
+	usb_on = usb_connected;      /* ← 断开时用真实检测结果 */
+else if (musb_force_on)
+	usb_on = true;
+else if (work->ops == CONNECTION_OPS_CHECK)
+	usb_on = usb_connected;
+else
+	usb_on = (work->ops == CONNECTION_OPS_CONN ? true : false);
+```
+
+## 实测验证
+
+拔线瞬间的完整日志：
+
+```
+[111.170] [MUSB]mt_usb_disconnect 697: [MUSB] USB disconnect
+[111.170] do_connection_work 580: is_host<0>, power<1>, ops<0>
+[111.170] usb_cable_connected 547: connected=0 vbus_exist=0 type=0
+[111.171] musb_stop 1565: HDRC disabled          ← USB 控制器真的关闭
+[111.171] do_connection_work 642: unlock          ← 释放 wakelock
+```
+
+重新插入：
+
+```
+[119.235] do_connection_work 580: is_host<0>, power<0>, ops<2>
+[119.235] usb_cable_connected 547: connected=0 vbus_exist=1 type=3
+[119.235] do_connection_work 629: lock            ← 重新启用
+```
+
+**`musb_stop: HDRC disabled` 是修复前从未出现的日志。**
+
+## 三次尝试的演进
+
+| 版本 | 改动 | 结果 |
+|---|---|---|
+| `m256` | `mtu3_core.c` 的 `disconnect_check` FORCEON 限制 | ❌ 修错了驱动栈（实际跑 MUSB）|
+| `m257` | `usb20.c` 的 `musb_hal_is_vbus_exist` BYPASS | ❌ 下层已正确，被上层覆盖 |
+| **`m258`** | **`do_connection_work` 里 `usb_on` 赋值顺序** | ✅ **验证通过** |
+
+关键教训：`usb_cable_connected()` 和 `musb_hal_is_vbus_exist()` 都是**正确的**，
+问题在最后一步把正确结果覆盖掉了。逐层往下修的时候，要确认修的那一层
+是否真的被执行到。
