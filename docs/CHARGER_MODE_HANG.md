@@ -450,3 +450,119 @@ probe 里注册到 `&(dev->dev)`（即 `/sys/devices/platform/battery/`）。
 | 2 | `ac/online` CHRDET 兜底 | kpoc_charger 的充电源判断 |
 | 3 | `current_now` CHRDET 兜底 | 电流符号（负值被当成放电） |
 | 4 | **`charger_voltage` 属性（改名 + 换设备）** | **动画时长的直接原因** |
+
+---
+
+# 关机充电动画：时长与按键的最终分析（2026-11-29 深夜）
+
+## 关键结论：动画时长 8 秒，与原厂相同
+
+`/system/bin/kpoc_charger` 位于 **system 分区**，我们只刷 boot 分区，
+所以**我们和原厂跑的是同一个程序**。
+
+通过伪造 `boot_mode=8` 在正常系统里运行它并轮询背光，实测：
+
+```
+t=1s   brightness=2047      ← 背光开
+t=10s  brightness=0         ← 背光关
+```
+
+日志：
+
+```
+346.837  charger: draw_with_interval start key_trigger_suspend=0
+347.085  charger: draw_with_interval startbacklight key_trigger_suspend=0
+355.325  vts_lcm_state_process:46:early_suspend
+355.375  lcm_suspend
+355.633  primary_display_suspend
+```
+
+**8.24 秒**后主动关屏。
+
+反汇编里找到对应常量：
+
+```asm
+5daa:  f44f 52fa   mov.w r2, #8000  @ 0x1f40      ; 8000 ms
+5db2:  bl 4658                                     ; "是否已超时"判断
+5db6:  cmp r0, #0
+5db8:  bne  5e7a                                   ; 超时 → 关屏分支
+```
+
+`0x4658` 就是超时判断函数（内部调用 `gettimeofday`，计算
+`elapsed > timeout_ms * 1000`）。
+
+**结论：8 秒是原厂行为，不是我们的 bug。** 用户感觉"原厂更长"，
+实际差异在于**原厂 8 秒关屏后按键能立刻重新显示**。
+
+## 按键在完整系统中的行为（已验证）
+
+模拟环境下，8 秒关屏后注入电源键事件（`sendevent /dev/input/event2 1 116 1`）：
+
+```
+12s后 brightness=0
+按键后 brightness=24        ← 屏幕被唤醒
+
+423.403  vts_lcm_state_process:39:early_resume
+423.595  vts_lcm_state_process:34:resume
+423.605  VTS_STA_TDDI_LCD:1:1, change mode from VTS_ST_SLEEP to VTS_ST_NORMAL
+```
+
+**按键路径是通的**，但唤醒显示的调用者是用户态服务：
+
+```
+(1)[651:HwBinder:537_2]  vts_lcm_state_process:39:early_resume
+(3)[555:bbkts@1.0-servi] vts_suspend_resume:232
+```
+
+## 按键在充电模式下失效的原因（假设）
+
+`kprof_charger` 打开的是 `/dev/input/event2`：
+
+```
+charger: scan_dir(), open_device /dev/input/event2
+charger: pwrkeys[0]:116
+charger: pwrkeys[1]:107
+```
+
+而 `event2` = **`gf-keys`**，来自指纹驱动：
+
+```c
+/* drivers/input/fingerprint/gf9518/gf_spi_tee.c:80 */
+#define GF_INPUT_NAME "gf-keys"
+```
+
+`gf_spi_tee` 依赖 **TEE/TA 通信**。关机充电模式下只有 `class charger`
+服务运行，指纹 TA 和触摸 HAL 都不工作，因此：
+
+1. `gf-keys` 可能没有完成注册 → `kpoc_charger` 拿不到按键
+2. 即使拿到按键，唤醒显示需要的 `bbkts@1.0-service` 也不在
+
+## 设备信息对照（正常启动下，两边一致）
+
+| 设备 | 原厂 | 我们 |
+|---|---|---|
+| ACCDET | event0 | event0 |
+| mtk-kpd | event1 | event1 |
+| gf-keys | event2 | event2 |
+| vivo_ts | event3 | event3 |
+| vivo_ts_fp | event4 | **缺失** |
+
+## 累计修复（均已提交）
+
+| # | 修复 | 解决的问题 |
+|---|---|---|
+| 1 | `mtk_charger` 充电模式跳过 | 硬死锁（动画完全不显示） |
+| 2 | `ac/online` CHRDET 兜底 | 充电源判断 |
+| 3 | `current_now` CHRDET 兜底 | 电流符号 |
+| 4 | `charger_voltage` 属性 | 充电源判断（关键） |
+
+产物：`history/images/m244_charger_voltage.img`（内核 `#17`）
+
+## 剩余工作量
+
+按键唤醒的排查需要**在充电模式内部获取状态**，而该场景下
+adb、pstore、expdb 都不可用。可选手段：
+
+1. 编一个"充电模式自检版"，把输入设备列表和按键事件写进 pstore，
+   重启后读取
+2. 接串口
