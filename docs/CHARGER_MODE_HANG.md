@@ -323,3 +323,29 @@ case POWER_SUPPLY_PROP_ONLINE:
 |---|---|
 | 动画时长比原厂短 | 可能与 `kpoc_charger` 的纯用户态超时逻辑有关，待测 |
 | 按键无法唤醒重显 | `kpoc_charger` 通过 uevent 监听 `pwrkeys`，需内核发对应 uevent |
+
+## 稳定性验证（#15，2026-11-29）
+
+移除 `DETECT_HUNG_TASK` 等诊断配置后，设备运行 `#15`：
+
+| 检查项 | 结果 |
+|---|---|
+| `/sys/fs/pstore` | **空**（无崩溃） |
+| expdb 新的 WDT 复位 | **无新增**（旧记录已滚动覆盖） |
+| 内核 | `#15 SMP PREEMPT Sun Nov 29 16:28:34 CST 2026` |
+
+对比排查期间（开着 `DETECT_HUNG_TASK`）的 `#11`/`#14`：每 150 秒就被
+`khungtaskd` 的 `wdt_arch_reset` 复位一次。
+
+## 完整时间线
+
+| 阶段 | 结论 |
+|---|---|
+| 1. 怀疑 WebView | 排除（是独立问题，已由 DEBUG_FS 修复） |
+| 2. 怀疑 KPOC 关机逻辑 | 排除（删光所有 `kernel_power_off()` 仍循环） |
+| 3. expdb 分析 | 确认是 WDT 复位（`boot_reason(3)`=BR_WDT，`rst from: kernel`） |
+| 4. `vmlinux-to-elf` 恢复原厂符号 | 确认原厂**没有** `mtk_charger`（0 符号） |
+| 5. 发现 vivo 的"充电模式不加载驱动"模式 | `vts_core.c:1707` |
+| 6. 实施：`mtk_charger` 充电模式跳过 | ✅ **动画能显示了** |
+| 7. 实施：`ac/online` CHRDET 兜底 | 待测（目标：修动画时长） |
+| 8. 移除诊断配置 | ✅ 设备恢复稳定 |
