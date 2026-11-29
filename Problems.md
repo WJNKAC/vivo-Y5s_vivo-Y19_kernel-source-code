@@ -83,7 +83,7 @@ fpsgo_comp2xgf_qudeq_notify+0x930/0x964
 - **背景**：内置路线已成功，B 轨是模块路线的对照实验
 - **状态**：多轮未执行
 
-### 7.5 关机充电循环（内核在充电模式挂死）
+### 7.5 关机充电动画（已修复主体，残留小问题）
 
 - **现象**：关机插充电器 → bootloader 警告 → 黑屏 → 警告 → 循环，充电动画不显示
 - **已确认**：expdb 显示 `boot_reason(3)`=BR_WDT、`wdt_status 0x2` 累计 **69 次**，
@@ -92,6 +92,8 @@ fpsgo_comp2xgf_qudeq_notify+0x930/0x964
   （`VIVO_CHARGING_NEW_ARCH` 等），这些代码在我们的源码树里完全不存在
 - **已尝试且无效**：注释/删除全部 KPOC 关机代码、关闭 `CONFIG_MTK_KERNEL_POWER_OFF_CHARGING`
 - **后续**：需接串口或改用 pmsg 心跳定位挂死点
+- **状态**：✅ 主体已修复。充电模式下跳过 `mtk_charger` 初始化（照抄 vivo `vts_core.c` 模式） + `ac/online` 退回读 PMIC CHRDET，动画已能显示（`m242_clean.img` / `#15`）
+- **残留**：动画时长比原厂短、按键无法唤醒重显
 - **详见**：`docs/CHARGER_MODE_HANG.md`
 
 ### 8. APatch 手动修补不可用
