@@ -1,0 +1,102 @@
+===== issue_connection_work @ ffffff8008826c80 =====
+
+void issue_connection_work(undefined4 param_1)
+
+{
+  int iVar1;
+  undefined8 *puVar2;
+  
+  if (DAT_ffffff800a394568 == 0) {
+    if (DAT_ffffff8009eecc84 == 0) {
+      if ((DAT_ffffff800a018042 >> 2 & 1) != 0) {
+        __dynamic_pr_debug(&DAT_ffffff800a018020,
+                           s_5_MUSB__s__d__mtk_musb___NULL_ffffff8009752fd1 + 1,
+                           s_issue_connection_work_ffffff800958c019,0x27c);
+      }
+    }
+    else {
+      printk(&DAT_ffffff8009752fd0,s_issue_connection_work_ffffff800958c019,0x27c);
+    }
+  }
+  else {
+    puVar2 = (undefined8 *)kmem_cache_alloc_trace(DAT_ffffff80097c4f38,0x1088020,0x68);
+    if (puVar2 == (undefined8 *)0x0) {
+      if (DAT_ffffff8009eecc84 == 0) {
+        if ((DAT_ffffff800a01806a >> 2 & 1) != 0) {
+          __dynamic_pr_debug(&DAT_ffffff800a018048,
+                             s_5_MUSB__s__d__wrap_is_NULL__dire_ffffff8009695e45 + 1,
+                             s_issue_connection_work_ffffff800958c019,0x282);
+        }
+      }
+      else {
+        printk(&DAT_ffffff8009695e44,s_issue_connection_work_ffffff800958c019,0x282);
+      }
+    }
+    else {
+      *(undefined4 *)(puVar2 + 0xc) = param_1;
+      *puVar2 = 0xfffffffe0;
+      puVar2[1] = puVar2 + 1;
+      puVar2[2] = puVar2 + 1;
+      puVar2[3] = do_connection_work;
+      init_timer_key(puVar2 + 4,0x200000,0,0);
+      iVar1 = DAT_ffffff8009eecc84;
+      puVar2[7] = delayed_work_timer_fn;
+      puVar2[8] = puVar2;
+      if (iVar1 == 0) {
+        if ((DAT_ffffff800a018092 >> 2 & 1) != 0) {
+          __dynamic_pr_debug(&DAT_ffffff800a018070,
+                             s_5_MUSB__s__d__issue_work__ops<_d_ffffff800975e67c + 1,
+                             s_issue_connection_work_ffffff800958c019,0x288,param_1);
+        }
+      }
+      else {
+        printk(&DAT_ffffff800975e67b,s_issue_connection_work_ffffff800958c019,0x288,param_1);
+      }
+      queue_delayed_work_on(8,*(undefined8 *)(DAT_ffffff800a394568 + 0x21d0),puVar2,0);
+    }
+  }
+  return;
+}
+
+
+===== mt_usb_connect @ ffffff8008826c10 =====
+
+void mt_usb_connect(void)
+
+{
+  if (DAT_ffffff8009eecc84 == 0) {
+    if ((DAT_ffffff800a017eda >> 2 & 1) != 0) {
+      __dynamic_pr_debug(&DAT_ffffff800a017eb8,
+                         s_5_MUSB__s__d___MUSB__USB_connect_ffffff80096687c9 + 1,
+                         s_mt_usb_connect_ffffff80095613ee,0x28e);
+    }
+  }
+  else {
+    printk(&DAT_ffffff80096687c8,s_mt_usb_connect_ffffff80095613ee,0x28e);
+  }
+  issue_connection_work(2);
+  return;
+}
+
+
+===== mt_usb_disconnect @ ffffff8008826e3c =====
+
+void mt_usb_disconnect(void)
+
+{
+  if (DAT_ffffff8009eecc84 == 0) {
+    if ((DAT_ffffff800a017f02 >> 2 & 1) != 0) {
+      __dynamic_pr_debug(&DAT_ffffff800a017ee0,
+                         s_5_MUSB__s__d___MUSB__USB_disconn_ffffff8009668745 + 1,
+                         s_mt_usb_disconnect_ffffff8009561290,0x294);
+    }
+  }
+  else {
+    printk(&DAT_ffffff8009668744,s_mt_usb_disconnect_ffffff8009561290,0x294);
+  }
+  issue_connection_work(0);
+  return;
+}
+
+
+INFO  REPORT: Save succeeded for processed file: /stock.elf (HeadlessAnalyzer)  

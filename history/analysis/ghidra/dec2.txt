@@ -1,0 +1,403 @@
+===== fgauge_get_zcv @ ffffff80085db2c0 =====
+
+undefined8 fgauge_get_zcv(undefined8 param_1,uint *param_2)
+
+{
+  uint uVar1;
+  
+  uVar1 = pmic_get_register_value(1999);
+  *param_2 = (uVar1 & 0xffff) * 54000 >> 0xf;
+  return 0;
+}
+
+
+===== fgauge_get_coulomb @ ffffff80085da3cc =====
+
+undefined8 fgauge_get_coulomb(long param_1,int *param_2)
+
+{
+  int iVar1;
+  uint uVar2;
+  uint uVar3;
+  uint uVar4;
+  int iVar5;
+  int iVar6;
+  uint local_4c;
+  long local_48;
+  
+  local_48 = DAT_ffffff8009dcdb08;
+  pmic_config_interface(0xd0a,1,0x1f05,0);
+  iVar6 = 0x3e9;
+  do {
+    local_4c = 0;
+    pmic_read_interface(0xd0a,&local_4c,0xffff,0);
+    if ((local_4c >> 0xf & 1) != 0) goto LAB_ffffff80085da444;
+    iVar6 = iVar6 + -1;
+  } while (iVar6 != 0);
+  printk(&DAT_ffffff80097bd712);
+LAB_ffffff80085da444:
+  uVar3 = pmic_get_register_value(0x634);
+  uVar4 = pmic_get_register_value(0x635);
+  uVar2 = uVar4 >> 0xf & 1;
+  uVar3 = uVar3 >> 0xb & 0x1f | (uVar4 & 0x7fff) << 5;
+  pmic_config_interface(0xd0a,8,0xf,0);
+  iVar6 = 0x3e9;
+  do {
+    local_4c = 0;
+    pmic_read_interface(0xd0a,&local_4c,0xffff,0);
+    if ((local_4c >> 0xf & 1) == 0) goto LAB_ffffff80085da4b4;
+    iVar6 = iVar6 + -1;
+  } while (iVar6 != 0);
+  printk(&DAT_ffffff80097bd5cb);
+LAB_ffffff80085da4b4:
+  pmic_config_interface(0xd0a,0,0xf,0);
+  iVar6 = 0;
+  if ((uVar3 != 0) && (uVar3 != 0xfffff)) {
+    uVar4 = uVar3 ^ 0xfffff;
+    if (uVar2 == 0) {
+      uVar4 = uVar3;
+    }
+    iVar6 = (int)((((ulong)uVar4 * 0x1a7db) / 10000 + 5) / 10);
+  }
+  iVar5 = -iVar6;
+  if (uVar2 == 0) {
+    iVar5 = iVar6;
+  }
+  iVar6 = *(int *)(*(long *)(param_1 + 0x348) + 0x58);
+  if (iVar6 != 100) {
+    iVar1 = iVar5 * 100;
+    iVar5 = 0;
+    if (iVar6 != 0) {
+      iVar5 = iVar1 / iVar6;
+    }
+  }
+  *param_2 = (*(int *)(*(long *)(param_1 + 0x348) + 0x4c) * iVar5) / 1000;
+  if (DAT_ffffff8009dcdb08 != local_48) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return 0;
+}
+
+
+===== battery_get_property @ ffffff8008cf6324 =====
+
+undefined8 battery_get_property(undefined8 param_1,undefined4 param_2,int *param_3)
+
+{
+  long lVar1;
+  undefined8 uVar2;
+  int iVar3;
+  int iVar4;
+  
+  lVar1 = power_supply_get_drvdata();
+  uVar2 = 0xffffffea;
+  switch(param_2) {
+  case 0:
+  case 2:
+  case 3:
+  case 6:
+  case 7:
+  case 0x14:
+  case 0x15:
+  case 0x1a:
+  case 0x2a:
+  case 0x2e:
+  case 0x3f:
+  case 0x40:
+  case 0x41:
+  case 0x42:
+  case 0x43:
+  case 0x46:
+  case 0x47:
+  case 0x48:
+  case 0x49:
+  case 0x4a:
+  case 0x4b:
+  case 0x4c:
+  case 0x53:
+  case 0x54:
+  case 0x55:
+  case 0x56:
+  case 0x57:
+  case 0x59:
+  case 0x5a:
+  case 0x5b:
+  case 0x5c:
+  case 0x65:
+    uVar2 = power_supply_lite_ioctrl_property(lVar1 + 0x10,1,param_2,param_3);
+    return uVar2;
+  case 1:
+    uVar2 = 0x44;
+    break;
+  default:
+    goto switchD_ffffff8008cf6364_caseD_4;
+  case 0xc:
+  case 0xd:
+  case 0xe:
+  case 0x18:
+  case 0x1c:
+  case 0x45:
+    uVar2 = power_supply_lite_ioctrl_property(lVar1 + 0x10,1,param_2,param_3);
+    iVar3 = *param_3;
+    iVar4 = 1000;
+    goto LAB_ffffff8008cf63a4;
+  case 0x11:
+    uVar2 = power_supply_lite_ioctrl_property(lVar1 + 0x10,1,0x11,param_3);
+    iVar3 = *param_3;
+    iVar4 = 100;
+LAB_ffffff8008cf63a4:
+    *param_3 = iVar3 * iVar4;
+    return uVar2;
+  case 0x44:
+  case 0x58:
+    uVar2 = 1;
+  }
+  uVar2 = power_supply_lite_get_property(5,uVar2,param_3);
+switchD_ffffff8008cf6364_caseD_4:
+  return uVar2;
+}
+
+
+===== battery_get_capacity @ ffffff8008cf0564 =====
+
+void battery_get_capacity(void)
+
+{
+  ulong local_20;
+  long local_18;
+  
+  local_18 = DAT_ffffff8009dcdb08;
+  local_20 = 0;
+  power_supply_lite_get_property(3,0x2a,&local_20);
+  if (DAT_ffffff8009dcdb08 == local_18) {
+    return;
+  }
+                    /* WARNING: Subroutine does not return */
+  __stack_chk_fail(local_20 & 0xffffffff);
+}
+
+
+===== battery_get_vbat @ ffffff8008cf0624 =====
+
+void battery_get_vbat(void)
+
+{
+  ulong local_20;
+  long local_18;
+  
+  local_18 = DAT_ffffff8009dcdb08;
+  local_20 = 0;
+  power_supply_lite_get_property(3,0xc,&local_20);
+  if (DAT_ffffff8009dcdb08 == local_18) {
+    return;
+  }
+                    /* WARNING: Subroutine does not return */
+  __stack_chk_fail(local_20 & 0xffffffff);
+}
+
+
+===== fgauge_get_rtc_ui_soc @ ffffff80085db558 =====
+
+undefined8 fgauge_get_rtc_ui_soc(undefined8 param_1,uint *param_2)
+
+{
+  uint uVar1;
+  
+  uVar1 = get_rtc_spare_fg_value();
+  *param_2 = uVar1 & 0x7f;
+  printk(&DAT_ffffff800963e4bb,s_fgauge_get_rtc_ui_soc_ffffff80095c5a3e,uVar1 & 0x7f,uVar1);
+  return 0;
+}
+
+
+===== fgauge_initial @ ffffff80085db0a0 =====
+
+undefined8 fgauge_initial(void)
+
+{
+  int iVar1;
+  int iVar2;
+  undefined2 uVar3;
+  undefined2 uVar4;
+  undefined4 uVar5;
+  int local_40;
+  int local_3c;
+  long local_38;
+  
+  local_38 = DAT_ffffff8009dcdb08;
+  local_3c = 0;
+  uVar3 = pmic_get_register_value(0x5ff);
+  pmic_set_register_value(0x5ff,0);
+  uVar4 = pmic_get_register_value(0x5ff);
+  printk(&DAT_ffffff8009705a10,uVar3,uVar4);
+  pmic_set_register_value(0x69e,0);
+  pmic_set_register_value(0x69d,2);
+  pmic_set_register_value(0x90c,10);
+  pmic_set_register_value(0x651,0x7c);
+  __const_udelay(0x418958);
+  uVar3 = pmic_get_register_value(0x651);
+  pmic_read_interface(0xd9a,&local_3c,1,3);
+  pmic_read_interface(0xd9a,&local_40,1,1);
+  iVar2 = local_3c;
+  iVar1 = local_40;
+  uVar5 = upmu_get_reg_value(0xd9a);
+  printk(&DAT_ffffff8009648bda,iVar2,iVar1,uVar5,uVar3);
+  if (local_40 == 1) {
+    DAT_ffffff800a1e30a0 = 1;
+    pmic_config_interface(0xd9a,0,1,0);
+  }
+  else if (local_3c == 0) {
+    DAT_ffffff800a1e30a0 = 1;
+  }
+  else {
+    DAT_ffffff800a1e30a0 = 0;
+  }
+  pmic_config_interface(0xd9a,1,1,3);
+  DAT_ffffff800a1e30a4 = 0x1f;
+  fgauge_read_RTC_boot_status();
+  if (DAT_ffffff8009dcdb08 == local_38) {
+    return 0;
+  }
+                    /* WARNING: Subroutine does not return */
+  __stack_chk_fail();
+}
+
+
+===== fgauge_enable_car_tune_value_calibration @ ffffff80085dc168 =====
+
+undefined8 fgauge_enable_car_tune_value_calibration(long param_1,int param_2,int *param_3)
+
+{
+  uint uVar1;
+  int iVar2;
+  undefined *puVar3;
+  ulong uVar4;
+  int iVar5;
+  uint uVar6;
+  ulong uVar7;
+  uint local_6c;
+  long local_68;
+  
+  local_68 = DAT_ffffff8009dcdb08;
+  if (param_2 != 0) {
+    iVar5 = 0;
+    uVar6 = 0;
+    uVar7 = 0;
+    do {
+      pmic_config_interface(0xd0a,1,0xf,0);
+      iVar2 = 0x3e9;
+      do {
+        local_6c = 0;
+        pmic_read_interface(0xd0a,&local_6c,0xffff,0);
+        if ((local_6c >> 0xf & 1) != 0) goto LAB_ffffff80085dc3d0;
+        iVar2 = iVar2 + -1;
+      } while (iVar2 != 0);
+      printk(&DAT_ffffff80097bd643,s_fgauge_get_AUXADC_current_rawdat_ffffff80095dfc77);
+LAB_ffffff80085dc3d0:
+      uVar4 = pmic_get_register_value(0x66b);
+      pmic_config_interface(0xd0a,8,0xf,0);
+      iVar2 = 0x3e9;
+      do {
+        local_6c = 0;
+        pmic_read_interface(0xd0a,&local_6c,0xffff,0);
+        if ((local_6c >> 0xf & 1) == 0) goto LAB_ffffff80085dc428;
+        iVar2 = iVar2 + -1;
+      } while (iVar2 != 0);
+      printk(&DAT_ffffff80097bd542,s_fgauge_get_AUXADC_current_rawdat_ffffff80095dfc77);
+LAB_ffffff80085dc428:
+      iVar2 = pmic_config_interface(0xd0a,0,0xf,0);
+      if (iVar2 == 0) {
+        uVar1 = (uint)uVar4 & 0xffff;
+        if (uVar1 < 0x8001) {
+          uVar4 = uVar4 & 0xffff;
+          puVar3 = &DAT_ffffff80096cc1ee;
+        }
+        else {
+          uVar4 = (ulong)(uVar1 ^ 0xffff);
+          puVar3 = &DAT_ffffff80096cc1bd;
+        }
+        printk(puVar3,uVar1,uVar1,uVar4);
+        uVar7 = uVar4 + uVar7;
+        uVar6 = uVar6 + 1;
+        printk(&DAT_ffffff80096cb6fd,uVar1,uVar1,uVar4,uVar7);
+      }
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      __const_udelay(0x418958);
+      iVar5 = iVar5 + 1;
+    } while (iVar5 != 0x3c);
+    printk(&DAT_ffffff80096cb8aa,uVar7,uVar7,uVar6,0);
+    uVar4 = uVar7;
+    if (uVar6 != 0) {
+      uVar4 = 0;
+      if ((ulong)uVar6 != 0) {
+        uVar4 = uVar7 / uVar6;
+      }
+    }
+    printk(&DAT_ffffff80096cb866,uVar7,uVar4,uVar6,uVar4);
+    printk(&DAT_ffffff80097151a9,uVar4 * 0x5d21e,uVar4,0x5d21e);
+    uVar7 = (uVar4 * 0x5d21e) / 10000;
+    printk(&DAT_ffffff8009715168,uVar7,uVar4,0x5d21e);
+    iVar5 = *(int *)(*(long *)(param_1 + 0x348) + 0x58);
+    if (iVar5 != 100) {
+      uVar6 = 0;
+      if (iVar5 != 0) {
+        uVar6 = ((int)uVar7 * 100) / iVar5;
+      }
+      uVar7 = (ulong)uVar6;
+    }
+    printk(&DAT_ffffff8009710302,uVar7 & 0xffffffff);
+    iVar5 = (int)uVar7;
+    if (iVar5 != 0) {
+      iVar2 = 0;
+      if (iVar5 != 0) {
+        iVar2 = (param_2 * 100000) / iVar5;
+      }
+      printk(&DAT_ffffff8009711015,uVar7 & 0xffffffff,
+             *(undefined4 *)(*(long *)(param_1 + 0x348) + 0x58),iVar2);
+      *param_3 = iVar2;
+      printk(&DAT_ffffff80096fc29d,iVar2,param_2,uVar4,0x5d21e,
+             *(undefined4 *)(*(long *)(param_1 + 0x348) + 0x58));
+    }
+  }
+  if (DAT_ffffff8009dcdb08 != local_68) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return 0;
+}
+
+
+INFO  ANALYZING changes made by post scripts: file:///data/%E7%94%A8%E6%88%B7/%E9%A1%B9%E7%9B%AE/Kernel/Android-noGKI/vivo_y19_source/history/analysis/stock.elf (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///data/%E7%94%A8%E6%88%B7/%E9%A1%B9%E7%9B%AE/Kernel/Android-noGKI/vivo_y19_source/history/analysis/stock.elf (HeadlessAnalyzer)  
+INFO  /stock.elf: file created (laptop) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /stock.elf (y19stock:/stock.elf) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  
