@@ -1069,9 +1069,16 @@ void disconnect_check(struct mtu3 *mtu)
 {
 	bool vbus_exist = false;
 
-	if (!(mtu3_cable_mode == CABLE_MODE_FORCEON))
-		return;
-
+	/* Originally this only ran in CABLE_MODE_FORCEON, but the charger
+	 * detection code in mtu3_plat_v2.c only forces FORCEON when
+	 * CONFIG_VIVO_CHARGING_NEW_ARCH is absent -- and cmode_effect_on()
+	 * later switches the mode back to CABLE_MODE_NORMAL.  In NORMAL mode
+	 * the early return meant a pulled cable was never detected: the
+	 * gadget stayed "configured" and userspace kept showing "USB
+	 * connected".  Check VBUS in every mode; when FORCEON really forces
+	 * VBUS on, mtu3_hal_is_vbus_exist() returns true and we bail out
+	 * below anyway.
+	 */
 	mdelay(50);
 
 	vbus_exist = mtu3_hal_is_vbus_exist();
