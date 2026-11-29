@@ -412,6 +412,10 @@ static int y19_batt_probe_done;
  * tree on this platform and only entry 0 survives, so interpolate from
  * this table instead.
  */
+/* Measured on a stock-charged full pack: AUXADC 4255 mV
+ * vs the profile's 4327 mV 100% point. */
+#define Y19_OCV_OFFSET_MV 72
+
 static const unsigned short y19_ocv_mv[21] = {
 	4327, 4264, 4209, 4157, 4106, 4064, 3996, 3956, 3913, 3870, 3841,
 	3819, 3803, 3789, 3782, 3774, 3758, 3730, 3700, 3681, 3498
@@ -493,6 +497,12 @@ void battery_y19_refresh_capacity(void)
 	vbat = battery_main.BAT_batt_vol;
 	if (vbat <= 0)
 		vbat = pmic_get_battery_voltage();
+	/* Calibration offset.  Charged by the stock kernel until it reports
+	 * 100%, our AUXADC reads 4255 mV while the profile's 100% point is
+	 * 4327 mV, so capacity topped out at 95%.  The stock reports 100% at
+	 * that point, so shift the lookup by the measured difference.
+	 */
+	vbat += Y19_OCV_OFFSET_MV;
 	cap = y19_batt_cap_from_ocv(vbat);
 	if (cap < 0)
 		return;
