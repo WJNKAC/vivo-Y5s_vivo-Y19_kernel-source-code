@@ -222,3 +222,104 @@ static void wdt_fiq(void *arg, void *regs, void *svc_sp)
 
 要继续只能接串口（MTK UART 测试点），或者引入 pmsg 心跳类的阶段标记方案
 （只能定位到"卡在哪个初始化阶段"，拿不到调用栈）。
+
+---
+
+# ✅ 最终修复（2026-11-29）
+
+## 根因确认
+
+死锁源是 **MTK 充电框架 `mtk_charger`**：它在关机充电模式下仍然完整 probe，
+创建 `charger_thread`、`chgdet_thread`、PE4.0/PDC 等线程并占用多把互斥锁，
+在只有 `charger` class 服务的极简环境下进入硬死锁。
+
+复现后的现场（pstore 抓到）：
+
+```
+[316.38] INFO: task power_misc_thre:299 blocked for more than 150 seconds.
+[316.38] INFO: task qos_recv:332 blocked for more than 150 seconds.
+[316.38] khungtaskd → wdt_arch_reset: disable pwrap before wdt reset
+```
+
+## 修复一：充电模式下跳过 mtk_charger 初始化
+
+照抄 vivo 在 `drivers/input/touchscreen/drivers/vts_core.c:1707` 的模式：
+
+```c
+if (boot_mode == VTS_BOOT_MODE_POWER_OFF_CHARGING) {
+	VTI("power of charging mode! don't load driver\n");
+	return false;
+}
+```
+
+在 `mtk_charger.c` 的 `mtk_charger_probe()` 开头加入：
+
+```c
+if (get_boot_mode() == KERNEL_POWER_OFF_CHARGING_BOOT ||
+    get_boot_mode() == LOW_POWER_OFF_CHARGING_BOOT) {
+	chr_err("%s: power-off charging mode, skip mtk_charger init\n", __func__);
+	return -ENODEV;
+}
+```
+
+**效果：充电动画从"完全不显示"变成"能显示"。**
+
+## 修复二：ac/online 的 PMIC CHRDET 兜底
+
+跳过 `mtk_charger` 后 `do_charger_detect()` 不再运行，`chg_type` 恒为
+`CHARGER_UNKNOWN`，导致 `ac/online` 返回 0。而 `kpoc_charger` 靠它判断
+"有没有充电源"，读不到就打印
+`charging source not available at KPOC starup` 并提前 `stop_backlight`。
+
+在 `mtk_chg_type_det.c` 的 `mt_ac_get_property()` 里加硬件兜底：
+
+```c
+case POWER_SUPPLY_PROP_ONLINE:
+	val->intval = 0;
+	if (mtk_chg->chg_type != CHARGER_UNKNOWN)
+		val->intval = 1;
+	if ((mtk_chg->chg_type == STANDARD_HOST) ||
+	    (mtk_chg->chg_type == CHARGING_HOST))
+		val->intval = 0;
+	/* Y19: chg_type 未检测时退回读 PMIC CHRDET */
+	if (val->intval == 0 &&
+	    mtk_chg->chg_type == CHARGER_UNKNOWN &&
+	    pmic_get_register_value(PMIC_RGS_CHRDET))
+		val->intval = 1;
+	break;
+```
+
+## ⚠️ 重要教训：不要在生产内核开 DETECT_HUNG_TASK
+
+排查过程中开启过 `CONFIG_DETECT_HUNG_TASK`，结果：
+
+- `mtk_power_misc.c` 的 `power_misc_thre` 用 `wait_event` 无限等待，是**合法**的
+- 但被 hung_task 判成"阻塞超过 150 秒"
+- MTK 的 `khungtaskd` 检测到后会**直接执行 `wdt_arch_reset`**
+- 结果：设备每 150 秒复位一次（比原问题更严重）
+
+即使 `CONFIG_BOOTPARAM_HUNG_TASK_PANIC=n` 也一样，因为复位逻辑在 MTK 的
+`khungtaskd` 里，不受该配置控制。
+
+**结论：`CONFIG_DETECT_HUNG_TASK` / `CONFIG_SOFTLOCKUP_DETECTOR` /
+`CONFIG_LOCKUP_DETECTOR` 都不能在 MTK 平台的生产内核里开启。**
+
+## 最终配置
+
+```
+# CONFIG_DETECT_HUNG_TASK is not set
+# CONFIG_SOFTLOCKUP_DETECTOR is not set
+# CONFIG_LOCKUP_DETECTOR is not set
+# CONFIG_MTK_KERNEL_POWER_OFF_CHARGING is not set
+```
+
+代码层：`mtk_charger` 充电模式跳过 + `ac/online` CHRDET 兜底。
+
+产物：`history/images/m242_clean.img`（内核 `#15`）。
+
+## 仍存在的小问题
+
+| 问题 | 说明 |
+|---|---|
+| 动画时长比原厂短 | 可能与 `kpoc_charger` 的纯用户态超时逻辑有关，待测 |
+| 按键无法唤醒重显 | `kpoc_charger` 通过 uevent 监听 `pwrkeys`，需内核发对应 uevent |

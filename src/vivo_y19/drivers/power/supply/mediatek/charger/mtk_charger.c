@@ -1692,26 +1692,12 @@ stop_charging:
 	info->can_charging = charging;
 }
 
-static void kpoc_power_off_check(struct charger_manager *info)
-{
-	unsigned int boot_mode = get_boot_mode();
-	int vbus = 0;
-
-	if (boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT
-	    || boot_mode == LOW_POWER_OFF_CHARGING_BOOT) {
-		if (atomic_read(&info->enable_kpoc_shdn)) {
-			vbus = battery_get_vbus();
-			if (vbus >= 0 && vbus < 2500 && !mt_charger_plugin()) {
-				chr_err("Unplug Charger/USB in KPOC mode, shutdown\n");
-				chr_err("%s: system_state=%d\n", __func__,
-					system_state);
-				if (system_state != SYSTEM_POWER_OFF)
-					kernel_power_off();
-			}
-		}
-	}
-}
-
+/* Y19: kpoc_power_off_check() removed on purpose.
+ * The stock kernel contains no KPOC power-off logic (0 matching strings in
+ * its binary) and its power-off charging animation works fine.  Keeping this
+ * helper caused the kernel to shut itself down on the first charger-thread
+ * poll in charger mode, which turned power-off charging into a reboot loop.
+ */
 #ifdef CONFIG_PM
 static int charger_pm_event(struct notifier_block *notifier,
 			unsigned long pm_event, void *unused)
@@ -1845,7 +1831,16 @@ static int charger_routine_thread(void *arg)
 		check_battery_exist(info);
 		check_dynamic_mivr(info);
 		charger_check_status(info);
-		kpoc_power_off_check(info);
+		/* Y19: skip KPOC power-off check.
+		 * mt_charger_plugin() relies on TCPC plug/unplug notifications,
+		 * but this kernel has no TCPC driver, so cti->plugin stays 0 and
+		 * the helper always reports "unplugged".  Combined with an early
+		 * battery_get_vbus() reading of 0 (battery driver not ready yet),
+		 * kpoc_power_off_check() calls kernel_power_off() on the first
+		 * charger-thread poll, which makes power-off charging a reboot
+		 * loop (bootloader warning -> black -> warning -> ...).
+		 */
+		/* kpoc_power_off_check(info); */
 
 		if (is_disable_charger() == false) {
 			if (is_charger_on == true) {
@@ -1875,6 +1870,7 @@ static int mtk_charger_parse_dt(struct charger_manager *info,
 	u32 val;
 
 	chr_err("%s: starts\n", __func__);
+
 
 	if (!np) {
 		chr_err("%s: no device node\n", __func__);
@@ -3690,6 +3686,21 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	};
 
 	chr_err("%s: starts\n", __func__);
+
+	/* Y19: mirror the vendor driver pattern (see vts_core.c) of NOT
+	 * bringing up drivers in power-off charging mode.  The stock kernel
+	 * carries no MTK charger framework at all (0 matching symbols in its
+	 * binary) and its power-off charging animation works.  Bringing the
+	 * full framework up here (charger_thread, chgdet_thread, PE4.0, PDC
+	 * and their mutexes) is the prime suspect for the hard lockup that
+	 * makes power-off charging reboot in a loop.
+	 */
+	if (get_boot_mode() == KERNEL_POWER_OFF_CHARGING_BOOT ||
+	    get_boot_mode() == LOW_POWER_OFF_CHARGING_BOOT) {
+		chr_err("%s: power-off charging mode, skip mtk_charger init\n",
+			__func__);
+		return -ENODEV;
+	}
 
 	info = devm_kzalloc(&pdev->dev, sizeof(*info), GFP_KERNEL);
 	if (!info)

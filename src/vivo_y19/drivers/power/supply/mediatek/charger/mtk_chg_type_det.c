@@ -160,22 +160,12 @@ struct mt_charger {
 
 static int mt_charger_online(struct mt_charger *mtk_chg)
 {
-	int ret = 0;
-	int boot_mode = 0;
-
-	if (!mtk_chg->chg_online) {
-		boot_mode = get_boot_mode();
-		if (boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT ||
-		    boot_mode == LOW_POWER_OFF_CHARGING_BOOT) {
-			pr_notice("%s: Unplug Charger/USB\n", __func__);
-			pr_notice("%s: system_state=%d\n", __func__,
-				system_state);
-			if (system_state != SYSTEM_POWER_OFF)
-				kernel_power_off();
-		}
-	}
-
-	return ret;
+	/* Y19: no KPOC shutdown.
+	 * The stock kernel has no KPOC power-off logic whatsoever, yet its
+	 * power-off charging animation works.  Keep this helper inert so the
+	 * kernel never shuts down while in charger mode.
+	 */
+	return 0;
 }
 
 /* Power Supply Functions */
@@ -296,6 +286,17 @@ static int mt_ac_get_property(struct power_supply *psy,
 		if ((mtk_chg->chg_type == STANDARD_HOST) ||
 			(mtk_chg->chg_type == CHARGING_HOST))
 			val->intval = 0;
+		/* Y19: when chg_type was never detected (mtk_charger skipped in
+		 * power-off charging mode, so do_charger_detect() never runs),
+		 * fall back to the PMIC CHRDET register.  Without this the
+		 * userspace kpoc_charger keeps reading ac/online = 0, logs
+		 * "charging source not available at KPOC startup" and stops the
+		 * animation almost immediately.
+		 */
+		if (val->intval == 0 &&
+		    mtk_chg->chg_type == CHARGER_UNKNOWN &&
+		    pmic_get_register_value(PMIC_RGS_CHRDET))
+			val->intval = 1;
 		break;
 	default:
 		return -EINVAL;
@@ -346,8 +347,10 @@ static enum power_supply_property mt_usb_properties[] = {
 
 static void tcpc_power_off_work_handler(struct work_struct *work)
 {
-	pr_info("%s\n", __func__);
-	kernel_power_off();
+	/* Y19: do NOT power off.  Mirrors the stock kernel, which carries no
+	 * KPOC power-off logic at all (0 matching strings in its binary).
+	 */
+	pr_info("%s: ignored (Y19)\n", __func__);
 }
 
 static void charger_in_work_handler(struct work_struct *work)
@@ -389,15 +392,6 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 		    noti->typec_state.old_state == TYPEC_ATTACHED_CUSTOM_SRC ||
 			noti->typec_state.old_state == TYPEC_ATTACHED_NORP_SRC)
 			&& noti->typec_state.new_state == TYPEC_UNATTACHED) {
-			if (cti->tcpc_kpoc) {
-				vbus = battery_get_vbus();
-				pr_info("%s KPOC Plug out, vbus = %d\n",
-					__func__, vbus);
-				queue_work_on(cpumask_first(cpu_online_mask),
-					      cti->pwr_off_wq,
-					      &cti->pwr_off_work);
-				break;
-			}
 			pr_info("%s USB Plug out\n", __func__);
 			plug_in_out_handler(cti, false, false);
 		} else if (noti->typec_state.old_state == TYPEC_ATTACHED_SRC &&
@@ -559,11 +553,7 @@ static int mt_charger_probe(struct platform_device *pdev)
 		goto err_get_tcpc_dev;
 	}
 
-	ret = get_boot_mode();
-	if (ret == KERNEL_POWER_OFF_CHARGING_BOOT ||
-	    ret == LOW_POWER_OFF_CHARGING_BOOT)
-		cti->tcpc_kpoc = true;
-	pr_info("%s KPOC(%d)\n", __func__, cti->tcpc_kpoc);
+	/* Y19: no KPOC bookkeeping (stock has none). */
 
 	/* Init Charger Detection */
 	mutex_init(&cti->chgdet_lock);
