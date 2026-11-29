@@ -262,3 +262,62 @@ dmesg: mt_charger_probe KPOC(0)
 背光节点也都在——动画程序的运行条件齐备。
 
 剩下只需要实测充电模式是否还会循环。
+
+## 第二处（也是真正生效的）关机路径 —— 2026-11-29 第二次实测后
+
+第一次只注释了 `kpoc_power_off_check()`，实测**仍然循环**，且 `/proc/last_kmsg` 是 0 字节
+（说明不是 panic，而是有序关机）。继续排查发现另一处：
+
+`drivers/power/supply/mediatek/charger/mtk_chg_type_det.c`
+
+```c
+static int mt_charger_online(struct mt_charger *mtk_chg)
+{
+	if (!mtk_chg->chg_online) {
+		boot_mode = get_boot_mode();
+		if (boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT || ...) {
+			pr_notice("%s: Unplug Charger/USB\n", __func__);
+			if (system_state != SYSTEM_POWER_OFF)
+				kernel_power_off();       /* ← 第二条 */
+		}
+	}
+}
+```
+
+`chg_online` 的唯一赋值点：
+
+```c
+case POWER_SUPPLY_PROP_ONLINE:
+	mtk_chg->chg_online = val->intval;   /* 由外部驱动 set_property */
+	mt_charger_online(mtk_chg);
+```
+
+而 `chg_online` 初值是 `false`（probe 时 `mt_chg->chg_online = false;`），本树上没有任何驱动
+调用 `power_supply_set_property(usb_psy, ONLINE, ...)`，所以它**永远是 false**。
+
+同时 `usb/online` 的取值逻辑也印证了这一点：
+
+```c
+case POWER_SUPPLY_PROP_ONLINE:
+	val->intval = 0;
+	/* Force to 1 in all charger type */
+	if (mtk_chg->chg_type != CHARGER_UNKNOWN)
+		val->intval = 1;
+```
+
+我们实测 `usb/online = 0`，而真原厂是 `1`（`ac type=USB_PD`）——说明本树的充电类型检测
+没有把 `chg_type` 置成有效值，`chg_online` 也就起不来。
+
+→ KPOC 模式下 `mt_charger_online()` 判定"充电器已拔出"，直接关机 → 循环。
+
+已在 `#5` 内核中注释该 `kernel_power_off()`。
+
+## 其余 kernel_power_off 路径核查结果
+
+| 位置 | 触发条件 | 是否相关 |
+|---|---|---|
+| `mtk_chg_type_det.c:350` `tcpc_power_off_work_handler` | TCPC 拔插通知 | ❌ 未开 TCPC |
+| `mtk_battery_core.c:1692/2211/2229` | 电池被拔出 | ❌ 电池在位 |
+| `battery_meter_fg_20.c:4422` | FG 守护进程下发 SET_POWEROFF | ⚠️ 需该守护进程存在，本机未见 |
+| `mtk_power_misc.c:194` | 过温 | ❌ 未过温 |
+| `mt6362-chg.c:650` | MT6362 充电 IC | ❌ 未使用该 IC |
