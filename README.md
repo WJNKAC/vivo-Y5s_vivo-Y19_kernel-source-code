@@ -21,10 +21,10 @@
 | 文档 | 内容 |
 |---|---|
 | [docs/VIVO_FG_REVERSE.md](docs/VIVO_FG_REVERSE.md) | **原厂 FG 架构逆向与复刻**：`power_supply_lite` / `meter` 分层、`meter_lib` 结构体偏移、原生 OCV 与库仑取数、电压域漂移纠正、全部实测数据 |
-| [docs/BATTERY_CAPACITY.md](docs/BATTERY_CAPACITY.md) | 电量（capacity）显示逻辑：原厂调用链与判定 |
+| [docs/BATTERY_CAPACITY.md](docs/BATTERY_CAPACITY.md) | 电量显示逻辑 —— **已合并进 VIVO_FG_REVERSE，仅留指针** |
 | [docs/POWER_USB_LOGIC.md](docs/POWER_USB_LOGIC.md) | 电量与 USB 检测的原厂实现分析（基于 Ghidra 反编译） |
-| [docs/CHARGING_FIX.md](docs/CHARGING_FIX.md) | 充电失效（插 USB 不识别）的定位与修复 |
-| [docs/CHARGER_MODE_HANG.md](docs/CHARGER_MODE_HANG.md) | 关机充电动画不显示（警告→黑屏循环）的排查记录 |
+| [docs/CHARGING_FIX.md](docs/CHARGING_FIX.md) | 插 USB 不识别充电：根因与修复（原始日志在 `history/old-docs/`） |
+| [docs/CHARGER_MODE_HANG.md](docs/CHARGER_MODE_HANG.md) | 关机充电动画不显示：根因与修复（原始日志在 `history/old-docs/`） |
 | [docs/KPOC_KEY_LOGIC.md](docs/KPOC_KEY_LOGIC.md) | 关机充电：按键 → 显示的完整逻辑（`kpoc_charger` Thumb-2 反汇编） |
 
 ### 1.3 音频
@@ -58,6 +58,7 @@
 | [history/analysis/README.md](history/analysis/README.md) | 逆向分析产物说明（`stock.elf`、`stock.dtb`、反汇编、console log）及重新生成方法 |
 | [history/analysis/ghidra/README.md](history/analysis/ghidra/README.md) | Ghidra 反编译输出说明与复现命令 |
 | [history/images/README.md](history/images/README.md) | boot 镜像归档说明（为何只存 `.xz`、如何解压、如何刷入） |
+| `history/old-docs/` | 早期状态文档与**原始排查日志**归档（不维护，仅追溯用） |
 | [show.md](show.md) | 项目过程记录与展示 |
 
 ---
