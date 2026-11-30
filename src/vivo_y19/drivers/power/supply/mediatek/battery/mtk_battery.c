@@ -419,7 +419,19 @@ static int y19_batt_probe_done;
 /* mode 2 state: SOC in 0.1%% units, -1 = not seeded yet */
 static int y19_fg_soc_x10 = -1;
 static int y19_fg_last_coulomb;
-#define Y19_BATT_MAH 4000	/* design capacity, from charge_counter */
+static int y19_fg_rem;			/* coulomb remainder, avoids truncation */
+static unsigned long y19_reanchor_jiffies;
+/* Full charge capacity in mAh.  The battery psy reports charge_full =
+ * 5000000 uAh and the profile is a 5000 mAh pack; the old constant of 4000
+ * made every integrated coulomb count 25% too big. */
+#define Y19_BATT_MAH 5000
+static int y19_fcc_mah = Y19_BATT_MAH;
+/* Stock meter threshold (meter_initialize): the persisted RTC UI SOC is
+ * trusted unless the OCV conversion disagrees by more than this. */
+#define Y19_OCV_TRUST_PCT 15
+/* drift correction threshold, voltage domain (stock uses a
+ * few tens of mV around its reference voltage) */
+#define Y19_DRIFT_MV 30
 
 /* RTC spare register helpers (drivers/mfd/mt6358-misc.c).  The stock
  * firmware persists the UI SOC there (fgauge_get_rtc_ui_soc masks the
@@ -469,6 +481,36 @@ static int y19_batt_cap_from_ocv(int vbat_mv)
 	return 1;
 }
 
+/*
+ * Inverse of y19_batt_cap_from_ocv(): the OCV the profile expects for a given
+ * state of charge.  The stock meter keeps a reference voltage like this
+ * (read_v_by_d(0, dod) in meter_initialize) and compares the freshly measured
+ * OCV against it, so correction happens in the voltage domain instead of
+ * against an arbitrary SoC percentage.
+ */
+static int y19_ocv_for_soc_x10(int soc_x10)
+{
+	int pct = (soc_x10 + 5) / 10;
+	int idx, v0, v1, s0, s1;
+
+	if (pct >= 100)
+		return (int)y19_ocv_mv[0];
+	if (pct <= 0)
+		return (int)y19_ocv_mv[20];
+
+	idx = (100 - pct) / 5;
+	if (idx >= 20)
+		idx = 19;
+	s0 = 100 - 5 * idx;
+	v0 = y19_ocv_mv[idx];
+	s1 = s0 - 5;
+	v1 = y19_ocv_mv[idx + 1];
+	if (s0 == s1)
+		return v1;
+
+	return v0 + (v1 - v0) * (s0 - pct) / (s0 - s1);
+}
+
 /* process context only: reads PMIC ADC */
 /*
  * Y19: capacity smoothing mode.
@@ -492,9 +534,170 @@ static int y19_batt_cap_from_ocv(int vbat_mv)
  *     echo 0 > /proc/y19_batt_mode
  *     cat /proc/y19_batt_mode
  */
-static int y19_batt_mode = 1;
+/* mode 2 (native meter: RTC UI SOC fused with OCV + coulomb integration) is
+ * the default; 0/1 stay available through /proc/y19_batt_mode for A/B tests.
+ */
+static int y19_batt_mode = 2;
 #define Y19_SOC_STEP_MS 30000	/* at most one step per 30 s, like the stock */
 static unsigned long y19_batt_last_step;
+
+/*
+ * y19: the main charger IC (bq25890) is the only block that knows when the
+ * charge actually terminates.  It reports POWER_SUPPLY_STATUS_FULL correctly,
+ * but that never reaches this driver: the MTK sw-charging path asks bq25601
+ * for is_charging_done(), which reports "not charging" once the IC goes idle
+ * at EOC, so CHARGER_NOTIFY_EOC is never delivered and BAT_STATUS would stay
+ * POWER_SUPPLY_STATUS_CHARGING forever.  Android's health HAL reads the
+ * "battery" supply only, so SystemUI can never show the charged indication
+ * (keyguard_charged / vivo_keyguard_charging_complete).
+ *
+ * Resolved once at late_initcall, so the get_property path never has to sleep.
+ */
+static struct power_supply *y19_chg_psy;
+
+/*
+ * y19: the stock battery driver (battery_common_fg_20.c, gauge v20) reports
+ * POWER_SUPPLY_STATUS_FULL when the gauge's UI SOC hits 100 while a charger
+ * is present:
+ *
+ *	if ((BMT_status.UI_SOC2 == 100) &&
+ *	    (BMT_status.charger_exist == KAL_TRUE) &&
+ *	    (BMT_status.bat_charging_state != CHR_ERROR))
+ *		bat_data->BAT_STATUS = POWER_SUPPLY_STATUS_FULL;
+ *
+ * With gauge v30 that transition is gone from mtk_battery.c, and because the
+ * vendor FGD daemon is missing our capacity is derived from OCV instead of a
+ * latched coulomb count -- it slides back to 99% as soon as the charger stops
+ * topping off, so FULL would flicker or never appear.  Latch "pack is full"
+ * while the charger stays connected, and release it once the pack really
+ * drains (or the cable is pulled), which is what the stock UI SOC does.
+ */
+static int y19_full_latch;
+static int y19_ocv_from_hw;		/* OCV came from read_hw_ocv() */
+#define Y19_FULL_RELEASE_MV 4200	/* raw vbat, before the OCV offset */
+
+static int y19_charger_online(void)
+{
+	union power_supply_propval val = {0};
+	static struct power_supply *ac_psy;
+
+	/*
+	 * Do not use bq25890-charger here: its "online" flag stays at 1 after
+	 * the cable is pulled (verified on device: ac/usb/charger all 0 while
+	 * bq25890-charger still reported 1), which silently disabled the drift
+	 * correction and kept the full-charge latch stuck.  The MTK "ac"
+	 * supply follows the charger detection and is the reliable one.
+	 */
+	if (!ac_psy)
+		ac_psy = power_supply_get_by_name("ac");
+	if (ac_psy &&
+	    !power_supply_get_property(ac_psy, POWER_SUPPLY_PROP_ONLINE, &val))
+		return val.intval ? 1 : 0;
+
+	return pmic_get_register_value(PMIC_RGS_CHRDET) ? 1 : 0;
+}
+
+/* Series resistance of the pack, used for IR compensation.  The stock meter
+ * does the same in compensate_battery_voltage() (5 iterations, R looked up per
+ * voltage); a flat 100 mOhm is enough at the 0.3C currents we see here. */
+#define Y19_R_MOHM 100
+
+/*
+ * Convert the measured terminal voltage to an open circuit voltage.
+ * vbat is only within a few mV of OCV when no current flows; under load the
+ * reading sags by I*R (measured: 4.109 V loaded vs a ~4.15 V resting pack),
+ * which is what made the plain table lookup read several percent low.
+ */
+static int y19_ocv_mv_from_vbat(int vbat_mv)
+{
+	int cur_ua = 0;
+	bool charging;
+
+	charging = gauge_get_current(&cur_ua);
+	if (cur_ua < 0)
+		cur_ua = -cur_ua;
+	if (!charging)
+		cur_ua = -cur_ua;
+
+	/* vbat - I*R : I is positive while charging, so the sign works out */
+	return vbat_mv - (int)((long)cur_ua * Y19_R_MOHM / 1000000)
+		+ Y19_OCV_OFFSET_MV;
+}
+
+/* Native OCV acquisition, same primitive the stock kernel uses:
+ *
+ *	mt6358_gauge_get_ocv()  ->  read_hw_ocv()      (stock @ 0x85dad18)
+ *
+ * read_hw_ocv() re-reads the PMIC FGADC, cross-checks it against the
+ * power-on / plug-in ZCV latches and falls back to the software OCV itself,
+ * then returns 0.1 mV units (it sanity checks "_hw_ocv < 28000").
+ */
+extern int read_hw_ocv(struct gauge_device *gauge_dev, int *data);
+
+static int y19_hw_ocv_mv(void)
+{
+	static int logged;
+	int ocv = 0;
+
+	if (!gm.gdev)
+		return -1;
+
+	/*
+	 * The stock firmware lets the userspace FG daemon publish the software
+	 * OCV over netlink (FG_DAEMON_CMD_SET_SW_OCV, mtk_battery_core.c:3253);
+	 * read_hw_ocv() compares the PMIC ZCV against it and throws the ZCV
+	 * away when the two disagree by more than 300 (30 mV).  This ROM has no
+	 * fuelgauged at all, so sw_ocv stayed 0 and a perfectly valid ZCV
+	 * (42889 = 4.2889 V in our log) was always discarded.
+	 *
+	 * Publish what the daemon would have published: the IR compensated
+	 * terminal voltage in 0.1 mV.
+	 */
+	if (battery_main.BAT_batt_vol > 0)
+		gm.hw_status.sw_ocv =
+			y19_ocv_mv_from_vbat(battery_main.BAT_batt_vol) * 10;
+
+	if (read_hw_ocv(gm.gdev, &ocv))
+		return -1;
+
+	/*
+	 * The MTK library documents 0.1 mV (it validates "_hw_ocv < 28000"),
+	 * but board variants have shipped both 0.1 mV and mV here, so accept
+	 * whichever range the value falls into and log it once.
+	 */
+	if (ocv >= 28000 && ocv <= 50000) {
+		if (!logged) {
+			logged = 1;
+			bm_err("[y19_batt] hw ocv raw=%d (0.1 mV)\n", ocv);
+		}
+		return (ocv + 5) / 10;
+	}
+	if (ocv >= 2800 && ocv <= 5000) {
+		if (!logged) {
+			logged = 1;
+			bm_err("[y19_batt] hw ocv raw=%d (mV)\n", ocv);
+		}
+		return ocv;
+	}
+	if (!logged) {
+		logged = 1;
+		bm_err("[y19_batt] hw ocv raw=%d rejected, using sw ocv\n", ocv);
+	}
+	return -1;
+}
+
+/* true when the charger IC itself reports charge termination */
+static int y19_charger_terminated(void)
+{
+	union power_supply_propval val = {0};
+
+	if (!y19_chg_psy)
+		return 0;
+	if (power_supply_get_property(y19_chg_psy,
+				      POWER_SUPPLY_PROP_STATUS, &val))
+		return 0;
+	return val.intval == POWER_SUPPLY_STATUS_FULL;
+}
 
 void battery_y19_refresh_capacity(void)
 {
@@ -509,26 +712,6 @@ void battery_y19_refresh_capacity(void)
 	 * which made capacity come out ~10% low: the stock kernel reports
 	 * 100% at 4414 mV while our lookup sat around 4.2x V.
 	 */
-	/* First call after boot: try the SOC persisted in the RTC spare
-	 * register before falling back to the OCV lookup.
-	 */
-	if (y19_batt_cap_cache < 0) {
-		int rtc_soc = get_rtc_spare_fg_value();
-
-		if (rtc_soc >= 1 && rtc_soc <= 100) {
-			y19_batt_cap_cache = rtc_soc;
-			y19_rtc_soc_last = rtc_soc;
-			if (y19_batt_mode == 2 && y19_fg_soc_x10 < 0) {
-				/* seed the coulomb tracker from the persisted value */
-				y19_fg_soc_x10 = rtc_soc * 10;
-				y19_fg_last_coulomb = gauge_get_coulomb();
-			}
-			bm_err("[y19_batt] restored %d%% from RTC spare (mode %d)\n",
-			       rtc_soc, y19_batt_mode);
-			return;	/* do not let the OCV lookup overwrite it */
-		}
-	}
-
 	vbat = battery_main.BAT_batt_vol;
 	if (vbat <= 0)
 		vbat = pmic_get_battery_voltage();
@@ -537,61 +720,155 @@ void battery_y19_refresh_capacity(void)
 	 * 4327 mV, so capacity topped out at 95%.  The stock reports 100% at
 	 * that point, so shift the lookup by the measured difference.
 	 */
-	vbat += Y19_OCV_OFFSET_MV;
+	/*
+	 * Native first: OCV straight out of the PMIC gauge (read_hw_ocv),
+	 * exactly what the stock mt6358_gauge_get_ocv() wrapper does.  It is
+	 * already an open circuit voltage, so the profile table applies to it
+	 * directly and the +72 mV AUXADC calibration must not be added again.
+	 * Only when the gauge has no answer do we fall back to the IR
+	 * compensated terminal voltage.
+	 */
+	{
+		int hw = y19_hw_ocv_mv();
+
+		if (hw > 0) {
+			vbat = hw;
+			y19_ocv_from_hw = 1;
+		} else {
+			vbat = y19_ocv_mv_from_vbat(vbat);
+			y19_ocv_from_hw = 0;
+		}
+	}
 	cap = y19_batt_cap_from_ocv(vbat);
 	if (cap < 0)
 		return;
 
-	if (y19_batt_mode == 1 && y19_batt_cap_cache >= 0 &&
-	    cap != y19_batt_cap_cache) {
-		unsigned long now = jiffies;
+	if (y19_batt_mode == 1) {
+		/* legacy: smoothed OCV only, at most 1% per 30 s */
+		if (y19_batt_cap_cache >= 0 && cap != y19_batt_cap_cache) {
+			unsigned long now = jiffies;
 
-		if (time_before(now, y19_batt_last_step +
-				msecs_to_jiffies(Y19_SOC_STEP_MS)))
-			return;
-		/* move at most 1% towards the target */
-		if (cap > y19_batt_cap_cache)
-			cap = y19_batt_cap_cache + 1;
-		else
-			cap = y19_batt_cap_cache - 1;
-		y19_batt_last_step = now;
-	}
-
-	/* mode 2: seed from OCV once, then follow the hardware fuel gauge's
-	 * coulomb counter.  This is what the stock firmware effectively does:
-	 * battery_meter_reset() takes the current SOC as the starting point
-	 * (reset_parameter_dod_full) and tracks from there, instead of
-	 * re-deriving SOC from a noisy instantaneous voltage every time.
-	 */
-	if (y19_batt_mode == 2) {
-		int columb = gauge_get_coulomb();
+			if (time_before(now, y19_batt_last_step +
+					msecs_to_jiffies(Y19_SOC_STEP_MS)))
+				return;
+			if (cap > y19_batt_cap_cache)
+				cap = y19_batt_cap_cache + 1;
+			else
+				cap = y19_batt_cap_cache - 1;
+			y19_batt_last_step = now;
+		}
+	} else if (y19_batt_mode == 2) {
+		/*
+		 * Native meter policy, reconstructed from the stock vmlinux
+		 * (meter_initialize @ ffffff8008cf2db8):
+		 *
+		 *   ops->get_rtc_ui_soc(&rtc_soc);
+		 *   ops->get_battery_plug_out_status(&plugout, &t);
+		 *   dod  = ocv_to_dod(vbat);
+		 *   diff = rtc_soc - dod;
+		 *   soc  = (rtc_soc && |diff| <= threshold) ? rtc_soc : dod;
+		 *   ops->register_interrupt_callback(meter_int_handler);
+		 *
+		 * i.e. the RTC UI SOC is authoritative and the OCV conversion is
+		 * only a cross-check that gets used when the two disagree by
+		 * more than the threshold.  Afterwards the runtime keeps the SOC
+		 * by integrating the hardware coulomb counter (0.1 mAh per unit,
+		 * measured: 33 units/min at 138 mA => 0.1 mAh == 1 unit).
+		 */
+		int col = gauge_get_coulomb();
 
 		if (y19_fg_soc_x10 < 0) {
-			y19_fg_soc_x10 = cap * 10;
-			y19_fg_last_coulomb = columb;
-			bm_err("[y19_batt] FG seed %d.%d%% from OCV, coulomb %d\n",
-			       cap, 0, columb);
-			cap = y19_fg_soc_x10 / 10;
-		} else {
-			int delta = columb - y19_fg_last_coulomb;
+			int rtc_soc = get_rtc_spare_fg_value();
+			int diff, use_rtc;
 
-			y19_fg_last_coulomb = columb;
-			/* coulomb counter is in 0.1 mAh, capacity in mAh */
-			y19_fg_soc_x10 += (delta * 1000) / (Y19_BATT_MAH * 10);
+			diff = rtc_soc - cap;
+			if (diff < 0)
+				diff = -diff;
+			use_rtc = (rtc_soc >= 1 && rtc_soc <= 100 &&
+				   diff <= Y19_OCV_TRUST_PCT);
+			y19_fg_soc_x10 = (use_rtc ? rtc_soc : cap) * 10;
+			y19_fg_last_coulomb = col;
+			bm_err("[y19_batt] meter seed %d.%d%% (%s, ocv %d%%, rtc %d%%, col %d)\n",
+			       y19_fg_soc_x10 / 10, y19_fg_soc_x10 % 10,
+			       use_rtc ? "rtc" : "ocv", cap, rtc_soc, col);
+		} else {
+			int delta = col - y19_fg_last_coulomb;
+			int step;
+
+			y19_fg_last_coulomb = col;
+			/*
+			 * 1 unit of the coulomb counter is 0.1 mAh, so
+			 * delta * 100 / fcc gives 0.1% steps.  The remainder
+			 * has to be kept: dividing the bare delta truncated
+			 * every small sample to zero (measured: 1.6% of real
+			 * discharge advanced the SOC by only 0.1%).
+			 */
+			y19_fg_rem += delta * 100;
+			step = y19_fg_rem / y19_fcc_mah;
+			y19_fg_rem -= step * y19_fcc_mah;
+			y19_fg_soc_x10 += step;
+
+			/*
+			 * Native drift correction: the stock meter keeps the
+			 * coulomb SOC anchored to the OCV conversion.  Pull
+			 * 1% per minute when the two disagree by more than 8%,
+			 * so a bad seed (or a long discharge the counter
+			 * missed) cannot survive for hours.
+			 */
+			if (!y19_charger_online() &&
+			    time_after(jiffies, y19_reanchor_jiffies +
+				       msecs_to_jiffies(30000))) {
+				int expect = y19_ocv_for_soc_x10(y19_fg_soc_x10);
+				int d = vbat - expect;
+				int before = y19_fg_soc_x10;
+
+				if (d > Y19_DRIFT_MV) {
+					y19_fg_soc_x10 += 10;
+				} else if (d < -Y19_DRIFT_MV) {
+					y19_fg_soc_x10 -= 10;
+				} else {
+					goto no_drift;
+				}
+				y19_reanchor_jiffies = jiffies;
+				bm_err("[y19_batt] drift %+d mV: %d.%d%% -> %d.%d%% (ocv %d mV expect %d mV%s)\n",
+				       d, before / 10, before % 10,
+				       y19_fg_soc_x10 / 10, y19_fg_soc_x10 % 10,
+				       vbat, expect,
+				       y19_ocv_from_hw ? ",hw" : "");
+no_drift:
+				;
+			}
+
 			if (y19_fg_soc_x10 > 1000)
 				y19_fg_soc_x10 = 1000;
-			if (y19_fg_soc_x10 < 0)
-				y19_fg_soc_x10 = 0;
-			cap = y19_fg_soc_x10 / 10;
-			bm_err("[y19_batt] FG track %d.%d%% (coulomb %d, delta %d)\n",
-			       cap, y19_fg_soc_x10 % 10, columb, delta);
+			if (y19_fg_soc_x10 < 10)
+				y19_fg_soc_x10 = 10;
+			bm_err("[y19_batt] meter track %d.%d%% (col %d, delta %d)\n",
+			       y19_fg_soc_x10 / 10, y19_fg_soc_x10 % 10,
+			       col, delta);
 		}
+		cap = y19_fg_soc_x10 / 10;
+	}
+
+	/* Full-charge latch (see the y19_full_latch comment above). */
+	if (y19_charger_online()) {
+		if (cap >= 100 || y19_charger_terminated()) {
+			y19_full_latch = 1;
+			cap = 100;
+		} else if (y19_full_latch &&
+			   battery_main.BAT_batt_vol >= Y19_FULL_RELEASE_MV) {
+			cap = 100;
+		} else {
+			y19_full_latch = 0;
+		}
+	} else {
+		y19_full_latch = 0;
 	}
 
 	if (cap == y19_batt_cap_cache)
 		return;
 
-	bm_err("[y19_batt] capacity fallback %d%% (vbat %d mV, uisoc %d, mode %d)\n",
+	bm_err("[y19_batt] capacity %d%% (vbat %d mV, uisoc %d, mode %d)\n",
 		cap, vbat, gm.ui_soc, y19_batt_mode);
 	y19_batt_cap_cache = cap;
 
@@ -644,9 +921,13 @@ static const struct file_operations y19_batt_mode_fops = {
 	.write = y19_batt_mode_write,
 };
 
+
 static int __init y19_batt_mode_init(void)
 {
 	proc_create("y19_batt_mode", 0644, NULL, &y19_batt_mode_fops);
+	y19_chg_psy = power_supply_get_by_name("bq25890-charger");
+	pr_info("[y19_batt] charger psy %s\n",
+		y19_chg_psy ? "found" : "missing");
 	return 0;
 }
 late_initcall(y19_batt_mode_init);
@@ -672,6 +953,17 @@ static int battery_get_property(struct power_supply *psy,
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
 		val->intval = data->BAT_STATUS;
+		/*
+		 * y19: reproduce the stock FULL transition (see the
+		 * y19_full_latch comment above).  Either the charger IC says the
+		 * charge terminated, or the pack is latched at 100% with the
+		 * cable still in -- exactly the condition the stock driver used.
+		 */
+		if (val->intval == POWER_SUPPLY_STATUS_CHARGING &&
+		    y19_charger_online() &&
+		    (y19_batt_capacity(data) >= 100 ||
+		     y19_charger_terminated()))
+			val->intval = POWER_SUPPLY_STATUS_FULL;
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
 		val->intval = data->BAT_HEALTH;/* do not change before*/
